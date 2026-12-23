@@ -44,10 +44,10 @@ La versión de prueba es una app de Mirrow con YouTube dentro de un WebView. El 
 
 1. Instala gratuitamente [Expo Go desde App Store](https://apps.apple.com/co/app/expo-go/id982107779). Requiere iOS 16.4 o posterior.
 2. En Windows haz doble clic en **Iniciar Mirrow en iPhone.cmd**. La primera vez instala las dependencias; luego abre el servidor de prueba local.
-3. Conecta el iPhone y el computador a la misma red Wi-Fi. Escanea en Expo Go el QR que aparece en Windows. Deja el computador y la consola abiertos mientras pruebas.
+3. Inicia sesión con la misma cuenta gratuita de Expo en Windows y Expo Go. Conecta el iPhone y el computador a la misma red Wi-Fi. Escanea en Expo Go el QR que aparece en Windows. Deja el computador y la consola abiertos mientras pruebas.
 4. Inicia sesión con tu cuenta Mirrow de prueba y abre **YouTube** desde Mirrow. Usa el botón para pausar o reanudar la detección.
 
-La prueba no requiere cuenta de Expo ni pago al programa de Apple Developer. iOS no permite modificar el volumen del reproductor desde la app, así que en iPhone ajusta el audio con los botones físicos. El computador debe permanecer encendido y accesible por la red; no es una instalación permanente. La publicación directa como app de iPhone requiere herramientas y firma de Apple.
+La cuenta de Expo es gratuita; no necesitas pagar Apple Developer para probar con Expo Go. iOS no permite modificar el volumen del reproductor desde la app, así que en iPhone ajusta el audio con los botones físicos. El computador debe permanecer encendido y accesible por la red; no es una instalación permanente. La publicación directa como app de iPhone requiere herramientas y firma de Apple.
 ## Precios y pagos
 
 Los valores se definen en `shared/plans.js`. El mensual vale $20.000 COP. El anual cuesta $180.000 COP en un solo pago, equivalente a $15.000 al mes. Ahorro del 25 % frente a 12 mensualidades. No hay cobros recurrentes. El precio de referencia observado para [YouTube Premium individual en la web de Colombia](https://www.youtube.com/premium?gl=CO&hl=es-419) fue $23.900 COP el 22 de diciembre de 2026. No se aplica a promociones ni a Premium Lite, que era más económico. Los precios de referencia se deben revisar antes de publicar.

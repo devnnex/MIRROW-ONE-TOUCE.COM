@@ -74,6 +74,7 @@ test("La guía de iPhone usa el reproductor de Mirrow con Expo Go", () => {
   assert.match(ui,/Expo Go/);
   assert.match(ui,/botones físicos del iPhone/);
   assert.match(ui,/no permite cambiar el nivel del reproductor/);
+  assert.match(ui,/misma cuenta gratuita de Expo/);
   assert.match(js,/apps\.apple\.com\/co\/app\/expo-go\/id982107779/);
   assert.doesNotMatch(ui,/En iPhone.*Safari.*Userscripts/);
 });

@@ -16,7 +16,7 @@ if not exist "iphone\node_modules\expo\bin\cli" (
 )
 echo.
 echo Mirrow iPhone de prueba
-echo Instala Expo Go desde App Store. No necesitas cuenta de Expo ni pago.
+echo Instala Expo Go y usa la misma cuenta gratuita de Expo en Expo Go y Windows.
 echo Mantén el iPhone y este equipo en la misma red Wi-Fi y escanea el QR cuando aparezca.
 echo Mantén esta ventana abierta mientras pruebas Mirrow.
 echo.
@@ -24,6 +24,6 @@ set "Path=%~dp0.runtime;%Path%"
 "%NPM%" --prefix iphone start
 if errorlevel 1 (
   echo.
-  echo Expo se detuvo. Verifica la instalacion y la red Wi-Fi.
+  echo Expo se detuvo. Verifica la cuenta de Expo, la instalacion y la red Wi-Fi.
   pause
 )

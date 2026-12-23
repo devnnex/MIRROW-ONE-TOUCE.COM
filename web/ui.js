@@ -82,7 +82,7 @@ const iphoneGuide = `
   <ol>
     <li>Instala <b>Expo Go</b> gratis desde App Store. Requiere iOS 16.4 o posterior.</li>
     <li>En tu computadora, abre el proyecto Mirrow y ejecuta <b>Iniciar Mirrow en iPhone.cmd</b>. El iPhone y la computadora deben estar en la misma red Wi-Fi.</li>
-    <li>Conecta el iPhone y el computador a la misma red Wi-Fi y escanea el código QR con Expo Go. No necesitas cuenta de Expo.</li>
+    <li>Inicia sesión con la misma cuenta gratuita de Expo en Windows y en Expo Go. Conecta ambos equipos a la misma red Wi-Fi y escanea el código QR.</li>
     <li>En Mirrow, inicia sesión con el correo de tu cuenta Plus. El botón activa los saltos dentro del reproductor.</li>
   </ol>
   <p>Los saltos funcionan en el video de Mirrow. iOS no permite cambiar el nivel del reproductor desde JavaScript. Ajusta el audio con los botones físicos del iPhone.</p>
