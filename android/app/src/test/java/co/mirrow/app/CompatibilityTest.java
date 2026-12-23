@@ -22,12 +22,13 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowWebView;
 import org.robolectric.util.ReflectionHelpers;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk={29,30,31,32,33,34,35,36,37},qualifiers="es-rCO-w360dp-h780dp")
+@Config(sdk={28,29,30,31,32,33,34,35,36,37},qualifiers="es-rCO-w360dp-h780dp")
 public class CompatibilityTest {
     // Sustituye solo la vigencia en la prueba de interfaz, sin crear sesiones
     // de servidor, firmar permisos ni llamar a Wompi.
@@ -40,8 +41,8 @@ public class CompatibilityTest {
 
     @Test @Config(shadows=ActivePlan.class)
     public void grantOnceThenToggle() {
-        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
-            MainActivity app=controller.get();
+        try (var controller=Robolectric.buildActivity(ExternalActivity.class).setup()) {
+            ExternalActivity app=controller.get();
             TextView power=app.findViewById(R.id.activate);
             assertTrue(power.performClick());
             AlertDialog prompt=ShadowAlertDialog.getLatestAlertDialog();
@@ -62,13 +63,66 @@ public class CompatibilityTest {
             shadowOf(manager).setEnabledAccessibilityServiceList(java.util.List.of(service));
             controller.resume();
             assertFalse(Activation.waiting(app));
-            assertEquals("Pausar Mirrow",power.getText().toString());
+            assertEquals("Pausar control externo",power.getText().toString());
             power.performClick();
             assertFalse(License.state(app).getBoolean("enabled",false));
             power.performClick();
             assertTrue(License.state(app).getBoolean("enabled",false));
             assertNull(shadowOf(app).getNextStartedActivity());
         }
+    }
+
+    @Test @Config(shadows=ActivePlan.class)
+    public void oneTapUsesPrivatePlayerWithoutSettings() {
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app=controller.get();
+            TextView power=app.findViewById(R.id.activate);
+            assertEquals("Activar Mirrow",power.getText().toString());
+            assertNull(shadowOf(app).getNextStartedActivity());
+            assertTrue(power.performClick());
+            Intent player=shadowOf(app).getNextStartedActivity();
+            assertEquals(PlayerActivity.class.getName(),player.getComponent().getClassName());
+            assertNull(shadowOf(app).getNextStartedActivity());
+            assertNull(ShadowAlertDialog.getLatestAlertDialog());
+            assertFalse(Activation.waiting(app));
+            assertFalse(License.state(app).getBoolean("enabled",false));
+            assertFalse(ScreenSession.running());
+        }
+    }
+
+    @Test public void expiredPlayerCannotOpen() {
+        try (var controller=Robolectric.buildActivity(PlayerActivity.class).create()) {
+            assertTrue(controller.get().isFinishing());
+            assertNull(controller.get().findViewById(R.id.player));
+        }
+    }
+
+    @Test @Config(shadows=ActivePlan.class)
+    public void activePlayerOpensMobileYouTube() {
+        ShadowWebView.setCurrentWebViewPackage(new android.content.pm.PackageInfo());
+        try (var controller=Robolectric.buildActivity(PlayerActivity.class).setup()) {
+            PlayerActivity app=controller.get();
+            android.webkit.WebView web=app.findViewById(R.id.player);
+            assertNotNull(web);
+            assertEquals("https://m.youtube.com/?hl=es",shadowOf(web).getLastLoadedUrl());
+            assertTrue(web.getSettings().getJavaScriptEnabled());
+            assertFalse(web.getSettings().getAllowFileAccess());
+            assertFalse(web.getSettings().getAllowContentAccess());
+            assertNull(shadowOf(app).getNextStartedActivity());
+            assertFalse(ScreenSession.running());
+            assertFalse(Activation.waiting(app));
+        }
+    }
+
+    @Test public void onlyYouTubeAndConsent() {
+        for (String url:new String[]{"https://m.youtube.com/watch?v=abc","https://www.youtube.com/","https://youtube.com/"})
+            assertTrue(PlayerActivity.allowed(android.net.Uri.parse(url),false));
+        for (String url:new String[]{"https://youtube.com.example.org/","http://m.youtube.com","file:///video",
+                "https://youtube.com@other.example","intent://youtube.com","https://m.youtube.com:9090"})
+            assertFalse(PlayerActivity.allowed(android.net.Uri.parse(url),true));
+        android.net.Uri consent=android.net.Uri.parse("https://consent.youtube.com");
+        assertFalse(PlayerActivity.allowed(consent,false));
+        assertTrue(PlayerActivity.allowed(consent,true));
     }
 
     private static String visibleText(View view) {
@@ -89,9 +143,12 @@ public class CompatibilityTest {
             assertFalse(text.contains("Miembro Plus"));
             assertFalse(text.contains("Importar activación"));
             assertFalse(License.state(app).getBoolean("enabled",false));
-            TextView power=app.findViewById(R.id.activate);
-            assertEquals("Activar Mirrow",power.getText().toString());
-            assertTrue(power.performClick());
+            assertNull(app.findViewById(R.id.activate));
+            assertNotNull(app.findViewById(R.id.email));
+            assertNotNull(app.findViewById(R.id.password));
+            assertTrue(app.findViewById(R.id.sign_in).performClick());
+            assertNull(shadowOf(app).getNextStartedActivity());
+            assertTrue(app.findViewById(R.id.plans).performClick());
             Intent browser=shadowOf(app).getNextStartedActivity();
             assertEquals(Intent.ACTION_VIEW,browser.getAction());
             assertEquals("https",browser.getScheme());

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Mirrow</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <header><img src="icon.png" width="30" height="30" alt="">Mirrow
+    <span id="badge">Conectando</span>
+  </header>
+  <main>
+    <button id="toggle" type="button" disabled aria-pressed="false" aria-label="Activar Mirrow">
+      <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v10M5.6 5.6a9 9 0 1 0 12.8 0"/></svg>
+    </button>
+    <h1 id="action">Comprobando tu plan</h1>
+    <p id="hint" aria-live="polite"></p>
+  </main>
+  <section>
+    <div>Saltos confirmados<strong id="count">0</strong></div>
+    <div>Último salto<strong id="last">—</strong></div>
+  </section>
+  <footer><span id="expiry"></span><a id="panel" target="_blank" rel="noopener">Mi cuenta ↗</a></footer>
+</body>
+</html>

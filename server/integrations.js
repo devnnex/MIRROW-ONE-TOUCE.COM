@@ -12,18 +12,19 @@ export function integrations(origin, publicKey, environment, local) {
   const extension = {
     manifest_version: 3,
     name: "Mirrow",
-    version: "1.0.0",
+    version: "1.1.0",
     description: "Pulsa el botón Saltar cuando aparece en el reproductor de YouTube.",
     permissions: ["storage"],
     content_scripts: [{ matches: [...hosts, site.protocol + "//" + site.hostname + "/*"], js: ["mirrow.js"], run_at: "document_start" }],
     icons: { 128: "icon.png" },
-    background: { service_worker: "open.js" },
-    action: { default_title: "Abrir Mirrow" }
+    action: { default_title: "Mirrow", default_popup: "popup.html", default_icon: "icon.png" }
   };
   const files = {
     "manifest.json": strToU8(JSON.stringify(extension, null, 2)),
     "mirrow.js": strToU8(code),
-    "open.js": strToU8("chrome.action.onClicked.addListener(() => chrome.tabs.create({url:" + JSON.stringify(origin + "/app") + "}));"),
+    "popup.html": new Uint8Array(readFileSync("dist/popup.html")),
+    "popup.css": new Uint8Array(readFileSync("dist/popup.css")),
+    "popup.js": strToU8('const MIRROW_CONFIG = ' + config + ';\n' + readFileSync("dist/popup.js","utf8")),
     "icon.png": new Uint8Array(readFileSync("dist/icon-128.png"))
   };
   if (local) {
@@ -32,7 +33,7 @@ export function integrations(origin, publicKey, environment, local) {
   }
   const mobile = [
     "// ==UserScript==", "// @name        Mirrow", "// @namespace   " + origin,
-    "// @version     1.0.0", "// @description Detecta Saltar en YouTube web.",
+    "// @version     1.1.0", "// @description Detecta Saltar en YouTube web.",
     ...[...hosts, site.protocol + "//" + site.hostname + "/*"].map(match => "// @match       " + match),
     "// @run-at      document-end", "// @noframes", "// @inject-into content",
     "// @grant       GM.getValue", "// @grant       GM.setValue", "// ==/UserScript==",

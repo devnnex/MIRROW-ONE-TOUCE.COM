@@ -9,15 +9,16 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId "co.mirrow.app"
-        minSdk 29
+        minSdk 28
         targetSdk 35
-        versionCode 5
-        versionName "1.4.0-beta.1"
+        versionCode 6
+        versionName "1.5.0-beta.1"
         for (def field in ["SITE", "ENVIRONMENT", "PUBLIC_KEY"]) {
             buildConfigField "String", field, groovy.json.JsonOutput.toJson(activation.getProperty(field))
         }
     }
     buildFeatures { buildConfig true }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/mirrow"))
     testOptions {
         unitTests.includeAndroidResources = true
         unitTests.all {
@@ -31,6 +32,15 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+def bundlePlayer = tasks.register('bundlePlayer', Exec) {
+    workingDir rootProject.projectDir.parentFile
+    inputs.files("../../scripts/android-player.js", "../../shared/detector.js", "../player.js", "../../package-lock.json")
+    outputs.file(layout.buildDirectory.file("generated/mirrow/player.js"))
+    def portable = new File(workingDir, ".runtime/node.exe")
+    commandLine portable.exists() ? portable.absolutePath : 'node', 'scripts/android-player.js'
+}
+tasks.named("preBuild").configure { dependsOn(bundlePlayer) }
 dependencies {
     implementation 'com.google.mlkit:text-recognition:16.0.1'
     testImplementation 'junit:junit:4.13.2'

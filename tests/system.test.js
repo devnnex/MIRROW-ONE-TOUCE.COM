@@ -55,6 +55,15 @@ test("Android requiere pago aprobado y canje de un solo uso ligado al teléfono"
   const challenge=createHash("sha256").update(verifier).digest("base64url");
   await call("android/authorize",{challenge},401);
   await call("register",{email:"telefono@example.org",password:"test-android-access"});
+  const credentials={email:"telefono@example.org",password:"test-android-access"};
+  const beforeLogin=cookie;
+  await call("android/login",{...credentials,password:"wrong-password"},401);
+  const unpaid=await call("android/login",credentials);
+  assert.equal(cookie,beforeLogin);
+  assert.equal(unpaid.plus,false);
+  assert.equal(unpaid.ticket,null);
+  await call("android/logout",{},200,unpaid.token);
+  await call("android/status",undefined,401,unpaid.token);
   const {widget}=await call("checkout",{plan:"mensual"});
   await call("android/authorize",{challenge},403);
   const tx={reference:widget.reference,amount_in_cents:widget.amountInCents,currency:"COP",id:"test-mobile-01",status:"APPROVED"};
@@ -67,6 +76,13 @@ test("Android requiere pago aprobado y canje de un solo uso ligado al teléfono"
   await send();
   await send();
   assert.equal((await call("payment",{id:tx.id})).status,"APPROVED");
+  const direct=await call("android/login",credentials);
+  assert.equal(direct.plus,true);
+  assert.equal(direct.email,credentials.email);
+  assert.equal(direct.until,addMonths(now,1));
+  assert.ok(direct.ticket);
+  assert.equal(db.account(direct.token),null);
+  assert.equal(cookie,beforeLogin);
   const {code}=await call("android/authorize",{challenge});
   await call("android/exchange",{code,verifier:randomBytes(32).toString("base64url")},401);
   const session=await call("android/exchange",{code,verifier});
@@ -89,6 +105,7 @@ test("Android requiere pago aprobado y canje de un solo uso ligado al teléfono"
   tx.status="VOIDED";
   await send();
   const revoked=await call("android/status",undefined,200,session.token);
+  assert.equal((await call("android/status",undefined,200,direct.token)).ticket,null);
   assert.equal(revoked.plus,false);
   assert.equal(revoked.ticket,null);
   await call("android/logout",{},200,session.token);

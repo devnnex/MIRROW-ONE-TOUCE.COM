@@ -4,7 +4,7 @@ Mirrow automatiza un clic en «Saltar» mientras se reproduce contenido de YouTu
 
 ## Descarga de Mirrow para Android
 
-[Abre Mirrow en tu teléfono](https://devnnex.github.io/MIRROW-ONE-TOUCE.COM/) y toca **Instalar para Android**. Para entrar desde la web, abre [Tu cuenta](https://mirrow-production.up.railway.app/acceso). El APK requiere Android 10 o posterior. El detector requiere una cuenta y un pago aprobado en el entorno de prueba.
+[Abre Mirrow en tu teléfono](https://devnnex.github.io/MIRROW-ONE-TOUCE.COM/) y toca **Instalar para Android**. Para entrar desde la web, abre [Tu cuenta](https://mirrow-production.up.railway.app/acceso). El APK requiere Android 9 o posterior y WebView actualizado. El detector requiere una cuenta y un pago aprobado en el entorno de prueba.
 
 La web usa la plantilla `index.html` de la raíz. Con Node.js 24 y las dependencias instaladas, `npm run build:pages` genera `dist/pages/index.html` y sus recursos con rutas relativas. Toma el instalador de `dist/android/Mirrow-Android.apk` si corresponde a la versión publicada o lo obtiene de GitHub Releases. Comprueba el tamaño y el SHA-256 registrados en `android/release.json` antes de incluirlo. Cada push a `main` ejecuta `npm run test:pages` y publica únicamente `dist/pages` mediante [GitHub Actions](.github/workflows/pages.yml).
 
@@ -18,18 +18,27 @@ GitHub Pages [aloja contenido estático](https://docs.github.com/en/pages/gettin
 4. Actualiza las pestañas de Mirrow y YouTube en ese perfil. Pulsa el botón de encendido del panel. Puedes cerrar el panel si solo usas la lectura directa. Para pausar, vuelve a pulsar el botón.
 5. **Instalar app** añade el panel como PWA. Cuando quieras lectura visual, pulsa **Compartir** y elige una pestaña de YouTube con el detector encendido. Pulsa **Detener** o termina la captura en el navegador. El permiso se solicita en cada sesión según [la API de captura](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia).
 
+Desde la extensión 1.1.0 pulsa el icono de Mirrow para ver el panel emergente, pausar o reanudar sin cambiar de pestaña. La primera activación requiere tu panel web. Para actualizar una instalación manual, extrae el ZIP en la misma carpeta, pulsa **Recargar** en la página de extensiones y recarga Mirrow y YouTube. Usa un solo complemento y el mismo servidor que emitió tu plan.
+
+El complemento y el reproductor integrado de Android cuentan un salto si, después del clic, desaparece el control y se observa una salida del anuncio o un cambio del video o de su posición. Se descartan clics sin efecto, cambios de página y respuestas tardías. Es una estimación local, por lo que puede omitir saltos que no tengan una señal clara. Se inicia un contador independiente de los intentos de versiones anteriores.
+
 La dirección 127.0.0.1 apunta al dispositivo donde se abre. El teléfono no alcanza el servidor del PC mediante esa dirección. Para usar la web desde otros equipos se necesita servirla en un origen HTTPS accesible desde ellos. La versión móvil nativa de prueba se puede transferir por archivo sin publicar la web.
 
-## Android con la app nativa de YouTube
+## Android dentro de Mirrow
 
-1. Descarga e instala el APK en un teléfono con Android 10 o posterior. Si ya tienes la beta firmada, elige **Actualizar**. Abre Mirrow y toca **Activar Mirrow**.
-2. Inicia sesión en el navegador con el correo de tu compra. Si aún no tienes Plus, crea tu cuenta, elige un plan y completa el pago de prueba en Wompi. Al ver **Miembro Plus**, toca **Continuar en la app**.
-3. Lee el aviso. Si decides habilitar Mirrow, selecciona su servicio en **Accesibilidad** y confirma el permiso de Android. Una solicitud reciente se completa automáticamente cuando el servicio se conecta. Si pasan cinco minutos, vuelve a tocar **Activar Mirrow**.
-4. Abre YouTube o YouTube Music en español y reproduce con la pantalla desbloqueada. Con un plan y permiso vigentes, usa **Pausar Mirrow** o **Activar Mirrow**. Puedes revocar Accesibilidad en Ajustes.
+1. Instala el APK firmado en Android 9 o posterior. Si ya utilizabas la beta firmada, elige **Actualizar**. Al descargar el instalador fuera de una tienda, Android puede solicitar una confirmación de seguridad. Comprueba siempre el origen de la descarga.
+2. Si tu plan está vigente, inicia sesión en la app con el correo y la contraseña de la compra. Si ya estás conectado, verás **Miembro Plus**, tu plan y la fecha de vencimiento. Para registrarte o comprar, usa **Crear cuenta o elegir un plan** en el navegador y vuelve con **Continuar en la app**.
+3. Pulsa **Activar Mirrow** y elige un video público en YouTube web. Puedes pausar los saltos sin interrumpir el video o volver a tu cuenta con el botón **Mirrow**. Al salir de la vista de video se detiene la detección interna.
 
-En Honor, Redmi o Xiaomi, consulta **Ayuda para activar Mirrow** en la app. Desde allí puedes abrir Accesibilidad o la información de la aplicación. Android y algunos fabricantes pueden restringir el permiso para APK externos. Lee [la guía de Google sobre ajustes restringidos](https://support.google.com/android/answer/12623953?hl=es) antes de decidir si confías en la aplicación. Si el administrador del dispositivo impide el acceso, el detector no podrá activarse.
+El reproductor usa [Android System WebView](https://developer.android.com/develop/ui/views/layout/webapps/webview) y necesita una versión actualizada con acceso a Internet. No requiere Accesibilidad ni permiso para compartir pantalla. Se admiten las páginas HTTPS de YouTube y una página de consentimiento. El detector verifica el origen, la reproducción y la visibilidad del botón. No hay puente desde la página a las credenciales de la app. YouTube gestiona las búsquedas y la reproducción. Algunos videos requieren entrar en Google, una función que [Google limita en vistas web integradas](https://developers.google.com/identity/siwg/best-practices). Los controles dibujados sin texto o cubiertos pueden impedir la detección.
 
-La detección de botones funciona desde Android 10 y usa [AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) con los paquetes oficiales de YouTube y YouTube Music. Comprueba la ventana activa, el bloqueo y la señal de reproducción de Android. La señal de audio es global y puede no reflejar correctamente las reproducciones silenciosas. Usa Internet para consultar la cuenta y el plan.
+La app envía el inicio de sesión por HTTPS a Mirrow y conserva una sesión de consulta del plan cifrada con Android Keystore. La contraseña no se almacena en la app. Un plan vigente permite recibir una licencia de hasta 24 horas, sin superar el vencimiento del plan ni de la sesión. Los controles del navegador y el pago de Wompi conservan su propio flujo de autorización.
+
+## Control opcional de la app externa
+
+Para automatizar la app independiente de YouTube o YouTube Music elige **Usar la app externa de YouTube** y **Activar control externo**. Revisa el aviso antes de confirmar el permiso de [Accesibilidad](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService). Mirrow espera cinco minutos mientras vuelves de Ajustes. Usa **Pausar control externo** para detenerlo. Si tenías el modo externo activo en la versión anterior, puedes pausarlo desde ese mismo menú.
+
+Si Honor o Redmi restringen el acceso, consulta la [guía de Google sobre ajustes restringidos](https://support.google.com/android/answer/12623953?hl=es). El reproductor de Mirrow seguirá disponible. La detección externa comprueba la ventana activa, el bloqueo y la señal de audio de Android. Esa señal es global y puede fallar si el video se reproduce en silencio. En Android 9 solo se leen botones accesibles.
 
 ### Lectura visual opcional
 
@@ -41,7 +50,7 @@ La detección de botones funciona desde Android 10 y usa [AccessibilityService](
 
 [ML Kit incluido en el APK](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) reconoce el texto en memoria. Las imágenes no se almacenan ni se transmiten. Si falta la etiqueta, Mirrow busca un botón en la posición del texto. Para el toque por coordenadas exige dos lecturas estables en la zona derecha, contexto publicitario y una nueva comprobación de la ventana. Puede haber falsos positivos. Las superposiciones, una ventana protegida o una interfaz diferente pueden impedir la lectura.
 
-Las pruebas de Robolectric cubren el arranque, la entrada al navegador y los permisos en los niveles de API 29 a 37. Sigue pendiente probar la detección sobre anuncios reales en teléfonos físicos. Si tu APK anterior era de depuración y tiene otra firma, Android pedirá quitar esa versión para instalar la beta firmada.
+Las pruebas de Robolectric cubren el acceso a la cuenta, la apertura del reproductor, el vencimiento y el modo externo en los niveles de API 28 a 37. Sigue pendiente probar la detección sobre anuncios reales en teléfonos físicos. Si tu APK anterior era de depuración y tiene otra firma, Android pedirá quitar esa versión para instalar la beta firmada.
 
 ## Navegadores móviles
 
@@ -93,7 +102,7 @@ El script admite `CHROMIUM_PATH`, `FIREFOX_PATH` y `WEBKIT_PATH` para usar ejecu
 
 ### Compilar Android
 
-Se usan JDK 21 (para las pruebas hasta Android 17), Gradle 8.11.1, Android SDK 35 y Build Tools 35.0.0. Con la web compilada, usa la URL HTTPS de la instalación que emitirá las sesiones de Android. La app no admite acceso HTTP.
+Se usan JDK 21 (para las pruebas hasta Android 17), Gradle 8.11.1, Android SDK 35 y Build Tools 35.0.0. Instala las dependencias con `npm ci` para que Gradle genere el detector del reproductor con Node.js y esbuild. Con la web compilada, usa la URL HTTPS de la instalación que emitirá las sesiones de Android. La app no admite acceso HTTP.
 
 ```sh
 node scripts/android-config.js https://mirrow-production.up.railway.app

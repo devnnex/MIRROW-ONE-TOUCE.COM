@@ -267,11 +267,11 @@ async function checkout(id) {
     <p class="price"><strong>${pesos(plan.pesos)}</strong> COP</p>
     <p>Un pago por ${plan.months === 1 ? "un mes" : "doce meses"}. Sin cobros automáticos.</p>
     ${isPlus(me) ? '<p class="notice">Ya tienes Plus. Este pago extenderá tu plan a partir del ' + date(me.until) + '.</p><a class="btn light" href="/acceso">Continuar con mi plan actual</a>' : ""}
-    <p>Necesitas el complemento para el navegador. En Android también puedes probar la app beta con Accesibilidad. En iPhone solo funciona con YouTube web en Safari.</p>
+    <p>En Android puedes ver videos públicos dentro de Mirrow sin permisos de pantalla. Para el computador necesitas el complemento. En iPhone funciona con YouTube web en Safari.</p>
     ${available ? `<p id="owner"></p>
       ${me.payments === "test" ? '<p class="notice">Prueba sin cobro real. En Wompi, elige Nequi y usa el número de prueba <b>3991111111</b> para simular un pago aprobado. No uses datos bancarios reales.</p>' : ""}
       <form id="buy">
-        <label><input type="checkbox" required> Comprobé que mi navegador es compatible.</label>
+        <label><input type="checkbox" required> Comprobé que mi dispositivo es compatible.</label>
         <div role="alert" class="error"></div>
         <button type="submit" class="btn primary">${me.email ? "Pagar con Wompi" : "Continuar con mi cuenta"}<i data-lucide="arrow-up-right"></i></button>
       </form>` : `<p class="notice">Los pagos con Wompi aún no están habilitados. Puedes probar la demo sin hacer una compra.</p>

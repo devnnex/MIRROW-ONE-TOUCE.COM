@@ -26,8 +26,8 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONObject;
 
-// El navegador gestiona el correo, la contraseña y Wompi. El teléfono únicamente
-// obtiene una sesión para consultar el plan y un permiso de uso de corta duración.
+// Correo y contraseña viajan por HTTPS solo a Mirrow. El almacenamiento
+// local conserva la sesión cifrada, nunca la contraseña ni datos de cobro.
 final class DeviceAccount {
     private static final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -79,7 +79,7 @@ final class DeviceAccount {
         return new String(cipher.doFinal(Base64.decode(parts[1],Base64.URL_SAFE)),StandardCharsets.US_ASCII);
     }
 
-    Intent signIn() throws Exception {
+    Intent purchase() throws Exception {
         String verifier=random(), state=random();
         Uri url = Uri.parse(BuildConfig.SITE+"/acceso").buildUpon()
             .appendQueryParameter("state",state).appendQueryParameter("challenge",encode(digest(verifier))).build();
@@ -100,10 +100,11 @@ final class DeviceAccount {
             return;
         }
         prefs.edit().remove("verifier").remove("state").remove("deadline").apply();
-        load(code,verifier);
+        load("exchange",code,verifier);
     }
 
     private static final class SignedOut extends Exception {}
+    private static final class RateLimit extends Exception {}
 
     private static JSONObject request(String action, String token, JSONObject body) throws Exception {
         HttpsURLConnection http = (HttpsURLConnection)new URL(BuildConfig.SITE+"/api/android/"+action).openConnection();
@@ -120,6 +121,7 @@ final class DeviceAccount {
                 try(OutputStream out=http.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
             }
             int status=http.getResponseCode();
+            if (status==429) throw new RateLimit();
             if (status==401 || status==403) throw new SignedOut();
             if (status!=200) throw new java.io.IOException();
             try (InputStream stream = http.getInputStream()) {
@@ -132,9 +134,19 @@ final class DeviceAccount {
         } finally { http.disconnect(); }
     }
 
-    void sync() { if (!busy && prefs.contains("session")) load(null,null); }
+    boolean busy() { return busy; }
 
-    private void load(String code,String verifier) {
+    void sync() { if (!busy && prefs.contains("session")) load("status",null,null); }
+
+    void login(String email,String password) {
+        if (!busy && !prefs.contains("session")) {
+            prefs.edit().remove("state").remove("deadline").remove("verifier").apply();
+            load("login",email,password);
+        }
+    }
+
+    private void load(String action,String first,String second) {
+        boolean sync="status".equals(action);
         int check=++generation;
         busy=true;
         String stored=prefs.getString("session",null);
@@ -142,8 +154,11 @@ final class DeviceAccount {
             try {
                 String token;
                 JSONObject response;
-                if (code!=null) {
-                    response=request("exchange",null,new JSONObject().put("code",code).put("verifier",verifier));
+                if (!sync) {
+                    JSONObject credentials="login".equals(action)
+                        ? new JSONObject().put("email",first).put("password",second)
+                        : new JSONObject().put("code",first).put("verifier",second);
+                    response=request(action,null,credentials);
                     token=response.getString("token");
                 } else {
                     try { token=unseal(stored); } catch (Exception invalid) { throw new SignedOut(); }
@@ -157,7 +172,7 @@ final class DeviceAccount {
                 boolean plus=response.getBoolean("plus");
                 if (plus && License.verify(ticket,device)<=System.currentTimeMillis()) throw new java.io.IOException();
                 SharedPreferences.Editor changes=prefs.edit().putString("device",device)
-                    .putString("session",code!=null ? seal(token) : stored)
+                    .putString("session",sync ? stored : seal(token))
                     .putString("email",response.getString("email"))
                     .putString("plan",response.optString("plan","")).putLong("until",response.getLong("until"));
                 if (plus) changes.putString("license",ticket);
@@ -165,18 +180,25 @@ final class DeviceAccount {
                 main.post(()->{
                     if (check!=generation) return;
                     busy=false;
-                    if (code==null && !stored.equals(prefs.getString("session",null))) return;
+                    if (!java.util.Objects.equals(stored,prefs.getString("session",null))) return;
+                    if (!sync && !device.equals(prefs.getString("device",null))) {
+                        changes.remove(Activation.PENDING).remove(Activation.EXPLAINED)
+                            .putBoolean("enabled",false).putBoolean("visual",false).putInt("count",0);
+                    }
                     changes.apply();
-                    notify.accept(code==null ? null : "Tu cuenta está conectada.");
+                    notify.accept(null);
                 });
             } catch (Exception error) {
                 main.post(()->{
                     if (check!=generation) return;
                     busy=false;
+                    if (!java.util.Objects.equals(stored,prefs.getString("session",null))) return;
                     if (error instanceof SignedOut) {
-                        if (code==null && stored.equals(prefs.getString("session",null))) clear();
-                        notify.accept("Tu sesión venció. Vuelve a ingresar con tu correo.");
-                    } else notify.accept("No pudimos actualizar tu plan. Revisa tu conexión y vuelve a intentar.");
+                        if (sync) clear();
+                        notify.accept("login".equals(action) ? "Revisa tu correo y contraseña." :
+                            "Tu sesión venció. Vuelve a ingresar con tu correo.");
+                    } else if (error instanceof RateLimit) notify.accept("Demasiados intentos. Espera unos minutos.");
+                    else notify.accept("No pudimos conectar con Mirrow. Revisa tu conexión e inténtalo de nuevo.");
                 });
             }
         });

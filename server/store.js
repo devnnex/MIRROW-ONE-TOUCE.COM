@@ -41,6 +41,13 @@ export function store(path, origin, environment) {
     key = sql.prepare("SELECT * FROM signing WHERE id=1").get();
   }
 
+  function androidSession(owner) {
+    const token = random();
+    sql.prepare("DELETE FROM android_sessions WHERE expires<=?").run(Date.now());
+    sql.prepare("INSERT INTO android_sessions VALUES (?,?,?,?)").run(sha256(token),owner,environment,Date.now()+sessionAge*1000);
+    return token;
+  }
+
   function membership(owner) {
     const orders = sql.prepare(`SELECT o.approved, o.months, o.plan, o.reference, r.seen FROM orders o
       LEFT JOIN receipts r ON r.reference=o.reference
@@ -79,7 +86,7 @@ export function store(path, origin, environment) {
       if (order.status !== "APPROVED") throw new Problem(409, "El pago no está aprobado.");
       sql.prepare("INSERT OR IGNORE INTO receipts VALUES(?,?)").run(reference,Date.now());
     },
-    async authenticate(action, input) {
+    async authenticate(action, input, platform = "web") {
       const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
       const password = input.password;
       if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
@@ -97,6 +104,7 @@ export function store(path, origin, environment) {
       } else if (!existing || !timingSafeEqual(hash, existing.hash)) {
         throw new Problem(401, "Revisa el correo y la contraseña.");
       }
+      if (platform === "android") return {token:androidSession(owner)};
       const token = random();
       sql.prepare("DELETE FROM sessions WHERE expires<=?").run(Date.now());
       sql.prepare("INSERT INTO sessions VALUES (?,?,?)").run(sha256(token), owner, Date.now() + sessionAge * 1000);
@@ -128,10 +136,7 @@ export function store(path, origin, environment) {
         .get(sha256(code),environment,challenge,Date.now());
       if (!row) throw new Problem(401, "Este enlace ya no es válido. Inicia sesión de nuevo.");
       if (!membership(row.owner).plus) throw new Problem(403, "El plan ya no está activo.");
-      const token = random();
-      sql.prepare("DELETE FROM android_sessions WHERE expires<=?").run(Date.now());
-      sql.prepare("INSERT INTO android_sessions VALUES (?,?,?,?)").run(sha256(token),row.owner,environment,Date.now()+sessionAge*1000);
-      return token;
+      return androidSession(row.owner);
     },
     androidStatus(token) {
       const row = token && sql.prepare(`SELECT owner,email,expires FROM android_sessions JOIN accounts ON owner=accounts.id

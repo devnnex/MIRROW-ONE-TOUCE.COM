@@ -40,7 +40,7 @@
     <h1>Tú dale play. <span>Mirrow salta.</span></h1>
     <p>Detecta el botón «Saltar» en YouTube y hace clic por ti, en tiempo real.</p>
     <div class="actions">
-      <a id="android-download" class="btn dark" href="./mirrow-android.apk" download="Mirrow-Android.apk" aria-label="Instalar para Android" title="Descargar APK beta de Mirrow para Android 10 o posterior" hidden>
+      <a id="android-download" class="btn dark" href="./mirrow-android.apk" download="Mirrow-Android.apk" aria-label="Instalar para Android" title="Descargar APK beta de Mirrow para Android 9 o posterior" hidden>
         <img src="./android.svg" alt="" width="27" height="16">
         <span>Instalar para Android<sup aria-hidden="true">™</sup></span>
       </a>
@@ -48,7 +48,7 @@
       <button class="btn light" id="try"><i class="filled" data-lucide="play"></i> Probar demo</button>
     </div>
     <!-- pages -->
-    <div id="download-info" hidden>Android 10 o posterior · APK de {{apkSize}} MB<br><button id="install-guide" class="link">Cómo instalar</button> · Pago de prueba sin cargos</div>
+    <div id="download-info" hidden>Android 9 o posterior · APK de {{apkSize}} MB<br><button id="install-guide" class="link">Cómo instalar</button> · Pago de prueba sin cargos</div>
     <!-- end -->
     <div class="player" id="demo" role="group" aria-label="Reproductor de demostración">
       <img class="still" src="./escucha.webp" srcset="./escucha-sm.webp 840w, ./escucha.webp 1942w" sizes="(max-width: 1120px) 94vw, 1060px" alt="Mujer con audífonos naranjas escuchando música frente a las montañas" fetchpriority="high">
@@ -82,11 +82,11 @@
     <div class="split">
       <div>
         <h2>En tus dispositivos</h2>
-        <p>Usa YouTube en tu navegador o en su app para Android con el complemento nativo. En iPhone, funciona solo en Safari. Necesitas un botón «Saltar» disponible.</p>
+        <p>En Android, reproduce videos dentro de Mirrow. En el computador usa el complemento y en iPhone, Safari. El video debe mostrar un botón «Saltar» disponible.</p>
       </div>
       <div class="devices">
         <button data-device="pc"><i data-lucide="monitor"></i><span>Computador <small>Chrome o Edge</small></span><i data-lucide="arrow-up-right"></i></button>
-        <button data-device="android"><img src="./android.svg" alt="" width="25" height="15"><span>Android <small>App de YouTube con Mirrow Beta o Firefox</small></span><i data-lucide="arrow-up-right"></i></button>
+        <button data-device="android"><img src="./android.svg" alt="" width="25" height="15"><span>Android <small>Reproductor de Mirrow · Android 9 o posterior</small></span><i data-lucide="arrow-up-right"></i></button>
         <button data-device="iphone"><i data-lucide="smartphone"></i><span>iPhone <small>Safari con Userscripts</small></span><i data-lucide="arrow-up-right"></i></button>
       </div>
     </div>
@@ -128,7 +128,7 @@
     </div>
     <div class="power-copy" aria-live="polite"><h2 id="power-title">Activar detector</h2><p id="power-info">Buscando el complemento…</p></div>
     <div class="stats">
-      <div><i data-lucide="skip-forward"></i>Saltos <strong id="count">0</strong></div>
+      <div title="Solo se cuentan los intentos seguidos por un cambio del anuncio."><i data-lucide="skip-forward"></i>Saltos <strong id="count">0</strong></div>
       <div><i data-lucide="clock-3"></i>Último salto <strong id="last">—</strong></div>
     </div>
   </div>
@@ -136,7 +136,7 @@
     <div class="setting"><i data-lucide="puzzle"></i><div><h3>Complemento</h3><p id="connect-info">Para YouTube web</p></div><button class="btn small dark" id="setup">Conectar</button></div>
     <div class="setting" id="scan-row"><i data-lucide="scan-text"></i><div><h3>Lectura de pantalla</h3><p>Opcional · Solo la pestaña que compartas.</p></div><button class="btn small light" id="share">Compartir</button></div>
     <div id="scanner" hidden><video id="capture" muted autoplay playsinline></video><p id="scan-status" role="status"></p></div>
-    <div class="setting" id="apk-row"><i data-lucide="smartphone"></i><div><h3>YouTube en Android</h3><p>Complemento nativo · Beta</p></div><button class="btn small light" data-device="android">Configurar</button></div>
+    <div class="setting" id="apk-row"><i data-lucide="smartphone"></i><div><h3>YouTube en Android</h3><p>Reproductor de Mirrow · Beta</p></div><button class="btn small light" data-device="android">Instalar</button></div>
     <div class="setting"><i data-lucide="user-round"></i><div><span class="plus" id="plus-badge" hidden>Miembro Plus</span><h3 id="user">Mi cuenta</h3><p id="plan-state">Sin plan activo</p></div><button class="btn small light" id="account">Ingresar</button></div>
   </div>
   <p class="privacy"><i data-lucide="shield-check"></i> La detección ocurre en tu dispositivo. Las imágenes no se guardan ni se envían.</p>

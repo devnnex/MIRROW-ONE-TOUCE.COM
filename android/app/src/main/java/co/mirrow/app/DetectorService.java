@@ -64,7 +64,7 @@ public final class DetectorService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null || !Rules.target(event.getPackageName()) || !enabled()) return;
-        if (SystemClock.elapsedRealtime() - lastScan >= 220) schedule(0);
+        if (SystemClock.elapsedRealtime() - lastScan >= 120) schedule(0);
     }
 
     private AccessibilityNodeInfo currentWindow() {
@@ -78,7 +78,7 @@ public final class DetectorService extends AccessibilityService {
         lastScan = SystemClock.elapsedRealtime();
         AccessibilityNodeInfo root = currentWindow();
         if (root == null) return; // El siguiente evento de YouTube vuelve a iniciar el detector.
-        schedule(650);
+        schedule(450);
         if (!getSystemService(AudioManager.class).isMusicActive()) return;
         visited = 0;
         AccessibilityNodeInfo direct = search(root, null, 0);
@@ -141,14 +141,18 @@ public final class DetectorService extends AccessibilityService {
             !Rules.target(button.getPackageName()) || !button.refresh() || !button.isVisibleToUser() ||
             !rules.allowed(now) || !button.isEnabled() || !button.isClickable() ||
             !getSystemService(AudioManager.class).isMusicActive()) return;
-        if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-            counted(now);
+        if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { rules.clicked(now); return; }
+        // Algunos controles publican ACTION_CLICK pero devuelven false. Solo
+        // en ese caso se admite un gesto en el centro del botón verificado.
+        Rect box=new Rect();
+        button.getBoundsInScreen(box);
+        root=currentWindow();
+        if (root==null || root.getWindowId()!=windowId || box.isEmpty()) return;
+        Rect area=clearRegion(root);
+        if (area!=null && area.contains(box) && box.width()<=area.width()/2 &&
+            box.height()<=area.height()/4 && getSystemService(AudioManager.class).isMusicActive()) {
+            tap(box.centerX(),box.centerY(),now);
         }
-    }
-
-    private void counted(long now) {
-        rules.clicked(now);
-        prefs.edit().putInt("count", prefs.getInt("count",0)+1).apply();
     }
 
     private Rules.Capture mode() {
@@ -227,11 +231,15 @@ public final class DetectorService extends AccessibilityService {
                 (bounds.height()>bounds.width() && y>bounds.centerY()) ||
                 !rules.stableWord(frame.id,x,y,now,Math.max(5,word.height()/2)) ||
                 frame.current()==null || !rules.allowed(now)) return;
+        tap(x,y,now);
+    }
+
+    private void tap(int x,int y,long now) {
         Path path = new Path();
         path.moveTo(x,y);
         GestureDescription tap = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path,0,55)).build();
-        if (dispatchGesture(tap,null,null)) counted(now);
+        if (dispatchGesture(tap,null,null)) rules.clicked(now);
     }
 
     private void capture(AccessibilityNodeInfo root, Rules.Capture kind) {

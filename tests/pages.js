@@ -36,6 +36,8 @@ test("El enlace descarga directamente la beta firmada y conserva el nombre del A
 
 test("La guía de la portada acompaña la activación del APK", () => {
   assert.match(js, /Activar Mirrow/);
+  assert.match(js, /Android 9 o posterior/);
+  assert.match(js, /sin compartir pantalla ni activar Accesibilidad/);
   assert.match(js, /Continuar en la app/);
   assert.match(js, /Accesibilidad/);
   assert.match(js, /Android 10/);

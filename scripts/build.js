@@ -52,7 +52,10 @@ for (const [dest, src] of Object.entries(dependencies)) await copyFile(src, outp
 const common = { bundle: true, format: "iife", platform: "browser", target: "es2022", legalComments: "inline" };
 await build({ ...common, entryPoints: ["web/main.js"], outfile: output + "main.js", minify: true,
   define: { "import.meta.env.PAGES": JSON.stringify(pages) } });
-if (!pages) await build({ ...common, entryPoints: ["integration/client.js"], outfile: "dist/client.js" });
+if (!pages) {
+  await build({ ...common, entryPoints: ["integration/client.js","integration/popup.js"], outdir: "dist" });
+  for (const file of ["popup.html","popup.css"]) await copyFile("integration/"+file,"dist/"+file);
+}
 const photo = sharp("assets/escucha.png");
 await photo.clone().webp({quality:90}).toFile(output + "escucha.webp");
 await photo.clone().resize({width:840}).webp({quality:86}).toFile(output + "escucha-sm.webp");

@@ -1,4 +1,10 @@
 <resources>
     <item type="id" name="activate"/>
-    <bool name="allow_screen_session">true</bool>
+    <item type="id" name="email"/>
+    <item type="id" name="password"/>
+    <item type="id" name="sign_in"/>
+    <item type="id" name="external"/>
+    <item type="id" name="plans"/>
+    <item type="id" name="player"/>
+    <bool name="allow_screen_session">false</bool>
 </resources>

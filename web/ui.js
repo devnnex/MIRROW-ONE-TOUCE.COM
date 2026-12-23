@@ -65,17 +65,16 @@ const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfor
 export const device = apple ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : "pc";
 
 const androidGuide = `
-  <p>Necesitas Android 10 o posterior y una cuenta con Mirrow Plus.</p>
+  <p>En Android 9 o posterior puedes ver videos dentro de Mirrow sin compartir pantalla ni activar Accesibilidad.</p>
   <ol>
     <li>Descarga la app. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b> o <b>Actualizar</b>.</li>
-    <li>Toca <b>Activar Mirrow</b> e inicia sesión con tu correo. Si aún no tienes Plus, elige un plan y completa el pago de prueba.</li>
-    <li>Cuando veas <b>Miembro Plus</b>, toca <b>Continuar en la app</b>.</li>
-    <li>Revisa el aviso y habilita Mirrow en <b>Accesibilidad</b>. Se activará al recibir el permiso. Abre YouTube en español y reproduce un video.</li>
+    <li>Abre Mirrow e inicia sesión con el correo de tu compra. Si ya estás conectado, verás tu plan Plus.</li>
+    <li>Toca <b>Activar Mirrow</b>. Busca un video en el reproductor de la app y dale play.</li>
   </ol>
-  <p>Después podrás pausar y reactivar Mirrow con un toque. Si no encuentras el permiso, toca <b>Ayuda para activar Mirrow</b> en la app.</p>
-  <details><summary>¿Para qué sirve la lectura visual?</summary>
-    <p>Ayuda si YouTube no identifica el botón «Saltar». En Android 10 puedes compartir la pantalla por sesión. En Android 11 a 13 el sistema entrega la pantalla completa y se analiza el área de YouTube. Desde Android 14 se solicita solo su ventana.</p>
-    <p>Es opcional. Las imágenes se procesan en el teléfono, sin guardarlas ni enviarlas. Si tu teléfono bloquea Accesibilidad, el detector no podrá activarse.</p>
+  <p>¿Aún no tienes Plus? Toca <b>Crear cuenta o elegir un plan</b>. Completa el pago de prueba en el navegador y elige <b>Continuar en la app</b>.</p>
+  <details><summary>¿Y si uso la app externa de YouTube?</summary>
+    <p>Solo para ese modo, toca <b>Usar la app externa de YouTube</b> y revisa el permiso de Accesibilidad. Si tu teléfono lo restringe, puedes seguir viendo videos públicos dentro de Mirrow.</p>
+    <p>En ese modo la lectura visual es opcional. Android 10 pide compartir pantalla por sesión. En Android 11 a 13 el sistema entrega la pantalla completa y se analiza el área de YouTube. Desde Android 14 se solicita solo su ventana. Las imágenes se procesan en el teléfono.</p>
   </details>`;
 
 async function nativeAndroid() {
@@ -149,14 +148,14 @@ function setupApp(platform, browserOnly) {
     <li>Descarga y descomprime el archivo de Mirrow. Conserva la carpeta.</li>
     <li>Abre <b>chrome://extensions</b> o <b>edge://extensions</b> en la barra de direcciones.</li>
     <li>Activa el modo de desarrollador y elige <b>Cargar descomprimida</b>. Selecciona la carpeta que contiene <b>manifest.json</b>.</li>
-    <li>Recarga este panel y las pestañas de YouTube. Usa el mismo perfil de navegador.</li>` : `
+    <li>Recarga el panel y YouTube. Activa Mirrow desde el panel la primera vez. Después usa el icono de Mirrow en la barra de extensiones para pausar y reanudar.</li>` : `
     <li>${ios ? "Instala " + manager + ", ábrelo y elige una carpeta. Actívalo en las extensiones de Safari." : "Abre esta página en Firefox para Android e instala " + manager + " desde Complementos."}</li>
     <li>Abre el script de Mirrow con el botón de abajo. ${ios ? "Desde el menú de Safari, toca Userscripts y acepta la instalación." : "Confirma la instalación en Violentmonkey."}</li>
     <li>Permite su uso en este sitio y en YouTube. Recarga el panel en ${ios ? "Safari" : "Firefox"}, activa el detector y reproduce en <b>m.youtube.com</b> en ese navegador.</li>`;
   modal("Conectar Mirrow", `
     <div class="chooser">${[["pc","Computador"],["android","Android"],["iphone","iPhone"]].map(([key,label]) => '<button data-platform="' + key + '" class="' + (key === platform ? "selected" : "") + '">' + label + '</button>').join("")}</div>
     <ol>${steps}</ol>
-    <p class="notice">${pc ? "El complemento pulsa «Saltar» solo en el reproductor de YouTube web." : "En móvil, activa Mirrow desde la pestaña del navegador. La app de YouTube y las ventanas PWA aisladas no admiten este complemento."}</p>
+    <p class="notice">${pc ? "Si ya instalaste la versión anterior, reemplaza los archivos en la misma carpeta, pulsa Recargar en Extensiones y actualiza las pestañas de Mirrow y YouTube." : "En móvil, activa Mirrow desde la pestaña del navegador. La app de YouTube y las ventanas PWA aisladas no admiten este complemento."}</p>
     <a href="${pc ? "/mirrow.zip" : "/mirrow.user.js"}" class="btn primary" ${pc ? 'download' : 'target="_blank" rel="noopener"'}><i data-lucide="download"></i>${pc ? "Descargar complemento" : "Abrir script de Mirrow"}</a>
     <a class="btn light" href="/app">Ir al panel</a>`);
   dialog.querySelectorAll("[data-platform]").forEach(b => b.onclick = () => setup(b.dataset.platform));
@@ -190,15 +189,15 @@ export function navigation() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") toggle(false); });
   document.querySelectorAll("[data-device]").forEach(b => b.onclick = () => setup(b.dataset.device));
   $("#privacy-btn").onclick = () => modal("Privacidad", import.meta.env.PAGES ?
-    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>El servidor de Mirrow gestiona tu correo, tu sesión y el estado del plan. Wompi procesa el pago de prueba.</p><p>La app para Android usa Accesibilidad para leer y pulsar «Saltar» en YouTube y YouTube Music. La lectura visual opcional procesa las imágenes en el teléfono, sin guardarlas ni enviarlas. Tu sesión y el contador de saltos se guardan en el dispositivo.</p>" : `
+    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>El servidor de Mirrow gestiona tu correo, tu sesión y el estado del plan. Wompi procesa el pago de prueba.</p><p>El reproductor de Android carga YouTube web. YouTube recibe tus búsquedas y reproducciones. Mirrow detecta el botón localmente sin capturar la pantalla. Solo el control de la app externa usa Accesibilidad y permite la lectura visual opcional en el teléfono.</p>" : `
     <p>La detección y la lectura opcional de pantalla se procesan en tu navegador o en el complemento Android. Mirrow no sube ni almacena capturas o títulos de videos.</p>
     <p>El complemento conserva en tu dispositivo la activación, el número de saltos y la hora del último clic.</p>
     <p>Si creas una cuenta, el servidor guarda tu correo, la contraseña protegida con scrypt y las referencias y estados de tus pagos. Una cookie de sesión permite reconocerte durante 30 días.</p>
     <p>Wompi recibe los datos del medio de pago en su propio sitio. Mirrow no solicita datos de tarjeta.</p>`);
   $("#faq-btn").onclick = () => modal("Preguntas frecuentes", `
     <h3>¿Qué puede saltar?</h3><p>Mirrow busca el botón «Saltar» en YouTube en español. Los anuncios que no se pueden saltar continúan.</p>
-    <h3>¿Debo compartir pantalla?</h3><p>La lectura de botones funciona sin compartir la pantalla. En Android necesitas habilitar Mirrow en Accesibilidad. La lectura visual es opcional. En Chrome o Edge de escritorio puedes añadirla al compartir la pestaña.</p>
-    <h3>¿Funciona con la app de YouTube?</h3><p>En Android puedes usar el APK beta con Accesibilidad. En iPhone necesitas Safari con Userscripts. Mirrow es independiente de YouTube y Google.</p>
+    <h3>¿Debo compartir pantalla?</h3><p>El reproductor de Mirrow en Android detecta el botón directamente, sin permisos de pantalla. En Chrome o Edge de escritorio puedes añadir lectura visual al compartir la pestaña.</p>
+    <h3>¿Funciona con la app de YouTube?</h3><p>En Android la opción de control externo requiere Accesibilidad. Dentro de Mirrow puedes ver videos públicos con YouTube web. En iPhone necesitas Safari con Userscripts. Mirrow es independiente de YouTube y Google.</p>
     ${import.meta.env.PAGES ?
       "<h3>¿Cómo pruebo la demo?</h3><p>Pulsa Probar demo y observa cómo desaparece el botón Saltar. La simulación funciona sin instalar nada.</p>" :
       "<h3>¿Cómo renuevo?</h3><p>Vuelve a elegir un plan con la misma cuenta. El tiempo nuevo se suma al que te quede. No hay cargos automáticos.</p>"}

@@ -93,7 +93,7 @@ export function dashboard() {
     ++checking;
     power.disabled = true;
     try {
-      status = enabled() ? await bridge("stop") : await bridge("start", await api("license", {}));
+      status = enabled() ? await bridge("stop",{pause:true}) : await bridge("start", await api("license", {}));
       display();
     } catch (err) { toast(err.message); }
     finally { power.disabled = false; }

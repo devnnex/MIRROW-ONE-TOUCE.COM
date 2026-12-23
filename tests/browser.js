@@ -1,7 +1,7 @@
 import { chromium, webkit, firefox } from "playwright";
 import { strict as assert } from "node:assert";
 import { resolve } from "node:path";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { createApp } from "../server/app.js";
 
@@ -99,6 +99,60 @@ async function visual(panel, yt) {
   console.log("OK · Pestaña compartida, OCR sobre texto en canvas, clic único y fin de la captura");
 }
 
+async function popupAndConfirmedSkip(ctx,yt) {
+  const popup=await ctx.newPage();
+  await popup.goto("chrome://extensions/");
+  const id=await popup.locator("extensions-item").filter({hasText:"Mirrow"}).first().getAttribute("id");
+  assert.ok(id);
+  await popup.setViewportSize({width:342,height:420});
+  await popup.goto("chrome-extension://"+id+"/popup.html");
+  await popup.waitForSelector("body.on");
+  assert.equal(await popup.evaluate(()=>chrome.runtime.getManifest().action.default_popup),"popup.html");
+  await popup.evaluate(()=>chrome.storage.local.set({stats:{count:57,last:Date.now()}}));
+  assert.equal(await popup.locator("#count").textContent(),"0");
+  const pages=ctx.pages().length;
+  const original=yt.url();
+  await popup.click("#toggle");
+  await popup.waitForSelector('#toggle[aria-pressed=false]:enabled');
+  await yt.evaluate(()=>{skip.hidden=true;});
+  await popup.click("#toggle");
+  await popup.waitForSelector("body.on");
+  await yt.bringToFront();
+  await yt.waitForTimeout(420);
+  await yt.evaluate(()=>{
+    const root=document.querySelector("#movie_player");
+    root.className="html5-video-player ad-showing";
+    skip.className="ytp-skip-ad-button ytp-ad-component--clickable";
+    skip.innerHTML='<span class="ytp-skip-ad-button__text">Saltar</span><svg width="20" height="16" aria-hidden="true"><path fill="white" d="M2 2L16 8L2 14Z"/></svg>';
+    skip.hidden=false;
+    skip.onclick=()=>{window.hits++;};
+  });
+  await yt.waitForFunction(()=>hits===4,null,{timeout:2000});
+  await yt.waitForTimeout(700);
+  assert.equal(await yt.evaluate(()=>hits),4);
+  assert.equal(await popup.locator("#count").textContent(),"0");
+  await yt.evaluate(()=>{skip.hidden=true;});
+  await yt.waitForTimeout(600);
+  assert.equal(await popup.locator("#count").textContent(),"0");
+  await yt.evaluate(()=>{
+    skip.onclick=()=>{
+      window.hits++;
+      skip.hidden=true;
+      document.querySelector("#movie_player").classList.remove("ad-showing");
+    };
+    skip.hidden=false;
+  });
+  await yt.waitForFunction(()=>hits===5,null,{timeout:2000});
+  await popup.bringToFront();
+  await popup.waitForFunction(()=>document.querySelector("#count").textContent==="1",null,{timeout:4500});
+  assert.equal(ctx.pages().length,pages);
+  assert.equal(yt.url(),original);
+  assert.equal(await popup.evaluate(()=>document.body.scrollWidth<=innerWidth),true);
+  await popup.locator("body").screenshot({path:"test-output/popup.png"});
+  await popup.close();
+  console.log("OK · Panel emergente, pausa, reactivación y un salto confirmado frente a intentos ignorados");
+}
+
 async function desktop() {
   const ctx=await chromium.launchPersistentContext("", {
     executablePath:process.env.CHROMIUM_PATH || chromium.executablePath(),
@@ -127,12 +181,13 @@ async function desktop() {
     await exercise(yt);
     console.log("OK · Extensión Chromium, reproducción, botón tapado, cuenta atrás y reaparición");
     await visual(page,yt);
+    await popupAndConfirmedSkip(ctx,yt);
     await page.click("#power");
     await yt.evaluate(()=>{skip.innerText="Saltar";skip.hidden=true});
     await page.waitForTimeout(800);
     await yt.evaluate(()=>skip.hidden=false);
     await page.waitForTimeout(800);
-    assert.equal(await yt.evaluate(()=>hits),3);
+    assert.equal(await yt.evaluate(()=>hits),5);
     await ctx.setOffline(true);
     await page.goto(origin);
     assert.equal(await page.locator("#try").isVisible(), true);
@@ -176,8 +231,42 @@ async function mobile(engine, name, executablePath) {
     console.log("OK · "+name+" emulado, ancho 320–768, menú y script con almacenamiento GM simulado");
   } finally {await browser.close()}
 }
+async function androidPlayer() {
+  await import("../scripts/android-player.js");
+  const script=readFileSync("android/app/build/generated/mirrow/player.js","utf8");
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+  try {
+    const ctx=await browser.newContext({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
+    const page=await player(ctx,"m");
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    const timer=setInterval(()=>page.evaluate(script).catch(e=>errors.push(e.message)),300);
+    try { await exercise(page); } finally { clearInterval(timer); }
+    await page.evaluate(()=>{skip.hidden=true});
+    await page.evaluate(script);
+    await page.waitForTimeout(400);
+    await page.evaluate(()=>{
+      skip.textContent="Omitir anuncio";skip.hidden=false;
+      document.querySelector("#movie_player").className="ad-showing";
+    });
+    assert.equal(await page.evaluate(script),false);
+    assert.equal(await page.evaluate(script),false);
+    assert.equal(await page.evaluate(()=>hits),3);
+    await page.evaluate(()=>{skip.hidden=true;document.querySelector("#movie_player").className=""});
+    assert.equal(await page.evaluate(script),true);
+    assert.equal(await page.evaluate(script),false);
+    await page.route("https://example.org/**",route=>route.fulfill({contentType:"text/html",body:fixture}));
+    await page.goto("https://example.org/");
+    await page.evaluate(()=>{playing=true;skip.disabled=false;});
+    assert.equal(await page.evaluate(script),false);
+    assert.equal(await page.evaluate(()=>hits),0);
+    assert.deepEqual(errors,[]);
+    console.log("OK · Reproductor Android, botón visible, toque único, pausa, reaparición y origen externo");
+  } finally {await browser.close()}
+}
 try {
   const target=process.argv[2];
+  if(!target||target==="player") await androidPlayer();
   if(!target||target==="desktop") await desktop();
   if(!target||target==="iphone") await mobile(webkit, "iphone", process.env.WEBKIT_PATH);
   if(!target||target==="android") await mobile(firefox, "android", process.env.FIREFOX_PATH);

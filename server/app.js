@@ -56,7 +56,15 @@ export function createApp(env = process.env, request = fetch) {
   });
   app.use("/api", express.json({ limit: "48kb" }));
   sandboxSync(app,gateway,db,env.SANDBOX_SYNC_PUBLIC_KEY,origin,limit(60,1));
-  // Las sesiones de Android solo sirven para consultar el plan en la app.
+  const accountLimit = limit(10,10);
+  // El inicio nativo comparte el límite de intentos con la web. Solo emite
+  // una sesión de consulta del plan, sin cookie ni permisos de compra.
+  app.post("/api/android/login", accountLimit, async (req,res) => {
+    if (!req.is("application/json")) throw new Problem(415, "Formato de acceso inválido.");
+    const {token} = await db.authenticate("login", req.body ?? {}, "android");
+    res.json({token, ...db.androidStatus(token)});
+  });
+  // En el flujo web de compra se conserva el canje desde la app.
   // El canje requiere el secreto generado en ese teléfono y un código de un solo uso.
   const bearer = req => /^Bearer ([\w-]{43})$/.exec(req.get("Authorization"))?.[1];
   app.post("/api/android/exchange", limit(20,5), (req,res) => {
@@ -108,7 +116,7 @@ export function createApp(env = process.env, request = fetch) {
     });
   });
   app.get("/api/android/config", (req,res) => res.json({origin,environment,publicKey:db.publicKey}));
-  app.post(["/api/register", "/api/login"], limit(10, 10), async (req, res) => {
+  app.post(["/api/register", "/api/login"], accountLimit, async (req, res) => {
     const { token, sessionAge } = await db.authenticate(req.path.split("/").pop(), req.body ?? {});
     db.logout(req.token);
     res.setHeader("Set-Cookie", cookie + "=" + token + flags + "; Max-Age=" + sessionAge);
