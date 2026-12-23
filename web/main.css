@@ -154,6 +154,22 @@ footer div{gap:24px}
 #scanner video{width:100%;max-height:300px;object-fit:contain;background:#1c1c1b;border-radius:14px}
 .payment{max-width:550px;width:90%;text-align:center;margin:auto;padding-block:70px}
 .payment p{margin:20px 0}
+#access-page{max-width:440px;padding-block:40px}
+#access-page .bubble{border-radius:50%;width:60px;height:60px}
+#access-subtitle{overflow-wrap:anywhere}
+#access-actions{display:grid;gap:12px}
+#access-actions .link{justify-self:center;padding:8px}
+#access-actions .plus{justify-self:center;margin:0}
+#access-actions .notice{margin:0 0 8px}
+#access-actions .btn,.receipt .btn{white-space:normal}
+#access-plans{display:grid;gap:12px}
+#access-plans .plan{padding:20px}
+#access-plans .price{margin-top:10px}
+#access-plans .price strong{font-size:28px}
+#access-plans .plan p{margin:4px 0}
+#access-plans .plan .btn{margin-top:14px;min-height:45px}
+#access-plans .saved{top:18px;right:20px}
+#access-plans .notice{margin:0}
 .bubble{justify-content:center;margin-inline:auto}
 dialog{width:min(460px,94%);border:0;border-radius:24px;padding:35px;box-shadow:0 30px 120px #10090440;max-height:90svh;color:var(--ink)}
 dialog::backdrop{background:#1514126b;backdrop-filter:blur(6px)}

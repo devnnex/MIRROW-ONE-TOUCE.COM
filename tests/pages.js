@@ -16,6 +16,9 @@ test("Pages publica únicamente la portada y el instalador", async () => {
   ]);
   assert.match(html, /id="try"/);
   assert.match(html, /id="plan-list"/);
+  assert.equal(release.environment,"test");
+  assert.equal(new URL(release.site).protocol,"https:");
+  assert.ok(html.includes('id="sign-in" href="'+release.site+'/acceso"'));
   assert.doesNotMatch(html, /<!-- (app|pages|end) -->|id="(dashboard|payment|project)"|rel="manifest"|{{apkSize}}/);
   assert.doesNotMatch(js, /\/api\/|checkout\.wompi\.co|serviceWorker|github\.com\/devnnex/i);
 });
@@ -40,6 +43,7 @@ test("Los recursos y los enlaces internos funcionan en una subcarpeta", async ()
   }
   for (const [, path] of css.matchAll(/url\(['"]?([^)'"]+)/g)) paths.push(path);
   for (const path of paths) {
+    if (path === release.site + "/acceso") continue;
     const url = new URL(path, base);
     assert.ok(url.href.startsWith(base.href), path);
     const file = url.pathname.slice(base.pathname.length) || "index.html";

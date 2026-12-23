@@ -58,6 +58,7 @@ export function validEvent(config, body) {
   if (!config.enabled || body?.environment !== config.mode ||
       !Number.isSafeInteger(body.timestamp) || !Array.isArray(props) || !props.length ||
       typeof checksum !== "string" || !/^[a-f0-9]{64}$/i.test(checksum)) return false;
+  if (body.event === "transaction.updated" && !["transaction.id","transaction.status","transaction.amount_in_cents"].every(key=>props.includes(key))) return false;
   const values = [];
   for (const path of props) {
     if (typeof path !== "string" || !/^[\w.]+$/.test(path)) return false;
@@ -74,16 +75,23 @@ export function validEvent(config, body) {
 async function transactions(config, suffix, request) {
   if (!config.enabled) throw new Problem(503, "Los pagos todavía no están habilitados.");
   const host = config.mode === "prod" ? "production" : "sandbox";
+  const waiting = () => new Problem(502, "Esperamos la confirmación de Wompi. No vuelvas a pagar. Consulta el estado de nuevo en unos instantes.");
+  if (config.retryAfter > Date.now()) throw waiting();
   try {
     const result = await request("https://" + host + ".wompi.co/v1/transactions" + suffix, {
-      headers: { Authorization: "Bearer " + config.keys.private },
+      headers: { Authorization: "Bearer " + config.keys.private, Accept:"application/json", "User-Agent":"Mirrow/1.3 (Wompi integration)" },
       signal: AbortSignal.timeout(9000), redirect: "error"
     });
-    if (!result.ok) throw Error("Wompi");
+    if (!result.ok) {
+      if (result.status === 403 && config.mode==="test") config.retryAfter = Date.now() + 300000;
+      console.warn("Wompi HTTP",result.status,result.headers.get("content-type"),result.headers.get("server"),result.headers.get("x-amz-cf-id"));
+      throw Error("Wompi");
+    }
     const { data } = await result.json();
     return data;
-  } catch {
-    throw new Problem(502, "No pudimos confirmar el pago con Wompi. Vuelve a consultar en unos instantes.");
+  } catch (err) {
+    if (err.message !== "Wompi") console.warn("Wompi request",err.name,err.cause?.code || err.cause?.name || "no response");
+    throw waiting();
   }
 }
 

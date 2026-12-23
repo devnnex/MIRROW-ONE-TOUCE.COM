@@ -1,6 +1,95 @@
 import { plans, pesos } from "../shared/plans.js";
 import { $, api, modal, dialog, icons, date, toast, bridge } from "./ui.js";
 
+// El navegador solo recibe el desafío. El teléfono conserva el verificador.
+function androidRequest() {
+  let value;
+  try { value = JSON.parse(sessionStorage.getItem("mirrowAndroid")); } catch {}
+  return value?.expires > Date.now() && /^[\w-]{43}$/.test(value.challenge) &&
+    /^[\w-]{43}$/.test(value.state) ? value : null;
+}
+
+async function returnToApp(button, request) {
+  button.disabled = true;
+  try {
+    const {code} = await api("android/authorize", {challenge:request.challenge});
+    // Nunca se toma una dirección de retorno de los parámetros de la página.
+    location.href = "co.mirrow.app://cuenta/volver?" + new URLSearchParams({code,state:request.state});
+    button.textContent = "Volver a abrir Mirrow";
+  } catch (err) {
+    if (err.status === 401 || err.status === 403) location.assign("/acceso");
+    else {
+      const error = button.parentElement.querySelector(".error");
+      if (error) error.textContent = err.message;
+      else toast(err.message);
+    }
+  } finally { button.disabled = false; }
+}
+
+export async function accessPage() {
+  const params = new URLSearchParams(location.search);
+  const state = params.get("state"), challenge = params.get("challenge");
+  if (state || challenge) {
+    sessionStorage.removeItem("mirrowAndroid");
+    if ([state,challenge].every(v => typeof v === "string" && /^[\w-]{43}$/.test(v))) {
+      sessionStorage.setItem("mirrowAndroid", JSON.stringify({state,challenge,expires:Date.now()+3600000}));
+    }
+    history.replaceState(null,"","/acceso");
+  }
+  const title = $("#access-title"), subtitle = $("#access-subtitle"), actions = $("#access-actions");
+  async function render() {
+    const android = androidRequest();
+    let me;
+    try { me = await api("me"); } catch (error) {
+      subtitle.textContent = error.message;
+      actions.innerHTML = '<button class="btn dark">Reintentar</button>';
+      actions.firstChild.onclick = render;
+      return;
+    }
+    if (!me.email) {
+      title.textContent = android ? "Conecta tu Android" : "Tu cuenta de Mirrow";
+      subtitle.textContent = "Entra con el correo de tu compra. Si ya tienes un plan activo, puedes usarlo en este dispositivo.";
+      actions.innerHTML = `<button class="btn primary" id="access-login">Iniciar sesión</button>
+        <button class="btn light" id="access-register">Crear cuenta</button>
+        ${me.payments === "test" ? '<p class="notice">Prueba con Wompi · Sin cobros reales. Usa una contraseña exclusiva para la prueba.</p>' : ""}`;
+      $("#access-login").onclick = () => auth(render);
+      $("#access-register").onclick = () => auth(render, "register");
+      return;
+    }
+    const plus = isPlus(me);
+    title.textContent = plus ? "Tu plan está activo" : me.until ? "Renueva tu plan" : "Elige tu plan";
+    subtitle.textContent = me.email + (plus ? " · Plan " + me.plan + " · Vence el " + date(me.until) : "");
+    actions.innerHTML = plus ?
+      `<span class="plus">Miembro Plus</span>
+       ${android ? '<button class="btn primary" id="android-continue">Continuar en la app</button>' : '<a class="btn primary" href="/app">Abrir el panel</a>'}
+       <a class="btn light" href="/app?perfil=1">Mi perfil</a>` :
+      `${me.payments === "test" ? '<p class="notice">Pago de prueba con Wompi. No se harán cargos reales.</p>' : ""}
+       <div id="access-plans"></div>`;
+    actions.insertAdjacentHTML("beforeend", '<button class="link" id="switch-account">Usar otra cuenta</button>');
+    if (plus && android) $("#android-continue").onclick = event => returnToApp(event.currentTarget,android);
+    if (!plus) {
+      const list = $("#access-plans");
+      if (me.pending) {
+        list.innerHTML = `<p class="notice">Encontramos un pago pendiente. Si ya pagaste, comprueba el resultado antes de volver a intentarlo.</p>
+          <button class="btn primary" id="check-payment">Comprobar pago</button>
+          <button class="link" id="view-plans">No completé el pago. Ver planes</button>`;
+        $("#check-payment").onclick = () => location.assign("/pago?referencia="+encodeURIComponent(me.pending));
+        $("#view-plans").onclick = () => renderPlans(list);
+      } else renderPlans(list);
+    }
+    $("#switch-account").onclick = async () => {
+      try {
+        await api("logout",{});
+        sessionStorage.removeItem("checkout");
+        await bridge("stop").catch(() => {});
+        await render();
+      } catch (err) { toast(err.message); }
+    };
+    if (me.pending) resumePayment(me);
+  }
+  await render();
+}
+
 export function auth(done, action = "login") {
   const signup = action === "register";
   modal(signup ? "Crea tu cuenta" : "Inicia sesión", `
@@ -59,6 +148,7 @@ export const isPlus = me => Boolean(me.plus && me.until > Date.now());
 
 function confirmation(me, reference) {
   if (!isPlus(me) || dialog.open) return;
+  const android = androidRequest();
   modal("¡Pago aprobado!", `
     <div class="receipt">
       <div class="receipt-check"><i data-lucide="check"></i></div>
@@ -69,9 +159,10 @@ function confirmation(me, reference) {
         <p>Vencimiento <strong>${date(me.until)}</strong></p>
       </div>
       ${me.payments === "test" ? '<p class="test-note">Pago de prueba · Sin cargo real</p>' : ""}
-      <a class="btn primary" href="/app?perfil=1">Ver mi perfil <i data-lucide="arrow-right"></i></a>
-      <a class="btn light" href="/app">Ir al detector</a>
+      ${android ? '<button class="btn primary" id="android-continue">Continuar en la app</button><div role="alert" class="error"></div><a class="btn light" href="/app?perfil=1">Ver mi perfil</a>' :
+      '<a class="btn primary" href="/app?perfil=1">Ver mi perfil <i data-lucide="arrow-right"></i></a><a class="btn light" href="/app">Ir al detector</a>'}
     </div>`);
+  if (android) $("#android-continue").onclick = event => returnToApp(event.currentTarget,android);
   $("#receipt-email").textContent = me.email;
   api("payment/seen", { reference }).catch(() => {});
 }
@@ -172,19 +263,20 @@ async function checkout(id) {
   try { me = await api("me"); } catch (err) { toast(err.message); return; }
   const plan = plans[id];
   const available = Boolean(me.payments);
-  modal("Plan " + id, `
+  modal((isPlus(me) ? "Renovar plan " : "Plan ") + id, `
     <p class="price"><strong>${pesos(plan.pesos)}</strong> COP</p>
     <p>Un pago por ${plan.months === 1 ? "un mes" : "doce meses"}. Sin cobros automáticos.</p>
+    ${isPlus(me) ? '<p class="notice">Ya tienes Plus. Este pago extenderá tu plan a partir del ' + date(me.until) + '.</p><a class="btn light" href="/acceso">Continuar con mi plan actual</a>' : ""}
     <p>Necesitas el complemento para el navegador. En Android también puedes probar la app beta con Accesibilidad. En iPhone solo funciona con YouTube web en Safari.</p>
     ${available ? `<p id="owner"></p>
-      ${me.payments === "test" ? '<p class="notice">Entorno de pruebas de Wompi. No se cobrará dinero real.</p>' : ""}
+      ${me.payments === "test" ? '<p class="notice">Prueba sin cobro real. En Wompi, elige Nequi y usa el número de prueba <b>3991111111</b> para simular un pago aprobado. No uses datos bancarios reales.</p>' : ""}
       <form id="buy">
         <label><input type="checkbox" required> Comprobé que mi navegador es compatible.</label>
         <div role="alert" class="error"></div>
         <button type="submit" class="btn primary">${me.email ? "Pagar con Wompi" : "Continuar con mi cuenta"}<i data-lucide="arrow-up-right"></i></button>
       </form>` : `<p class="notice">Los pagos con Wompi aún no están habilitados. Puedes probar la demo sin hacer una compra.</p>
       <a class="btn primary" href="/?demo=1">Probar demo</a>`}
-    <a href="#compatibilidad" class="btn light" id="check-devices">Ver compatibilidad</a>`);
+    <a href="/#compatibilidad" class="btn light" id="check-devices">Ver compatibilidad</a>`);
   $("#check-devices").onclick = () => dialog.close();
   if (!available) return;
   if (me.email) $("#owner").textContent = "Cuenta · " + me.email;
@@ -205,8 +297,7 @@ async function checkout(id) {
   };
 }
 
-export function pricing() {
-  const list = $("#plan-list");
+function renderPlans(list) {
   const discount = Math.round(100 * (1 - plans.anual.pesos / 12 / plans.mensual.pesos));
   list.innerHTML = Object.entries(plans).map(([id, plan]) => {
     const annual = id === "anual";
@@ -215,15 +306,30 @@ export function pricing() {
       ${annual ? '<span class="saved">Ahorra ' + discount + '%</span>' : ""}
       <p class="price"><strong>${pesos(plan.pesos / plan.months)}</strong> COP / mes</p>
       <p>${annual ? "Pago único de " + pesos(plan.pesos) + " COP al año" : "Acceso por un mes"}</p>
-      ${import.meta.env.PAGES ? "" : `<button class="btn ${annual ? "primary" : "dark"}" data-plan="${id}">Elegir ${id} <i data-lucide="arrow-right"></i></button>`}
+      ${import.meta.env.PAGES ?
+        `<a class="btn ${annual ? "primary" : "dark"}" href="${new URL($("#sign-in").href).origin}/?plan=${id}">Elegir ${id} <i data-lucide="arrow-right"></i></a>` :
+        `<button class="btn ${annual ? "primary" : "dark"}" data-plan="${id}">Elegir ${id} <i data-lucide="arrow-right"></i></button>`}
     </article>`;
   }).join("");
   icons(list);
   if (!import.meta.env.PAGES) {
     list.querySelectorAll("button").forEach(button => button.onclick = () => checkout(button.dataset.plan));
+  }
+}
+
+export function pricing() {
+  renderPlans($("#plan-list"));
+  if (!import.meta.env.PAGES) {
     api("me").then(me => {
       $("#android-download").hidden = !me.androidReady;
+      $("#sign-in").hidden = Boolean(me.email);
+      $("#open-app").hidden = !me.email;
       resumePayment(me);
+      const requested = new URLSearchParams(location.search).get("plan");
+      if (Object.hasOwn(plans, requested) && !dialog.open && !me.pending && !monitor) {
+        history.replaceState(null, "", "/#planes");
+        checkout(requested);
+      }
       if (me.payments === "prod") return;
       $("#environment").textContent = me.payments === "test" ? "Modo de prueba · Sin cargos reales" : "Pagos aún no disponibles";
       $("#environment").hidden = false;
@@ -262,6 +368,10 @@ export async function payment() {
         if (!active.email) return login();
         if (!isPlus(active)) return show("Plan vencido", "Este pago corresponde a un período finalizado. Puedes renovar tu plan.");
         show("Pago aprobado", active.email + " · Mirrow Plus hasta el " + date(active.until) + ".");
+        if (androidRequest()) {
+          $("#payment a").href = "/acceso";
+          $("#payment a").textContent = "Volver a Android";
+        }
         confirmation(active, result.reference);
         return;
       }
@@ -270,6 +380,10 @@ export async function payment() {
       if (++attempts < 30) return setTimeout(verify, 6500);
     } catch (error) {
       if ([401,404].includes(error.status)) return login(error.status === 404);
+      if (error.status === 502 && ++attempts < 30) {
+        show("Confirmando con Wompi",error.message);
+        return setTimeout(verify,6500);
+      }
       show("Falta confirmar el pago", error.message);
     }
     retry.hidden = false;

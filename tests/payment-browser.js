@@ -1,6 +1,7 @@
 // Prueba aislada del recibo sin llamadas a la pasarela ni pagos reales.
 import { chromium } from "playwright";
 import { strict as assert } from "node:assert";
+import { randomBytes, createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { unzipSync } from "fflate";
@@ -60,6 +61,31 @@ try {
   await page.waitForSelector("#profile .plus");
   assert.equal(await page.locator("#email").innerText(),credentials.email);
   console.log("OK · Regreso sin callback, sesión cerrada, inicio de sesión y perfil Plus");
+
+  const verifier=randomBytes(32).toString("base64url");
+  const challenge=createHash("sha256").update(verifier).digest("base64url");
+  const state=randomBytes(32).toString("base64url");
+  await page.goto(origin+"/acceso?"+new URLSearchParams({state,challenge}));
+  await page.waitForSelector("#android-continue");
+  assert.equal(page.url(),origin+"/acceso");
+  assert.equal(await page.locator("[data-plan]").count(),0);
+  const authResponse=page.waitForResponse(origin+"/api/android/authorize");
+  await page.click("#android-continue");
+  const {code}=await(await authResponse).json();
+  const exchange=await page.request.post(origin+"/api/android/exchange",{data:{code,verifier}});
+  const device=await exchange.json();
+  assert.equal(device.email,credentials.email);
+  assert.ok(device.plus && device.ticket);
+  await page.goto(origin+"/app?perfil=1");
+  await page.click("#logout");
+  await page.waitForSelector("#plus-badge[hidden]",{state:"attached"});
+  await page.goto(origin+"/acceso");
+  await page.click("#access-login");
+  await page.fill("#auth [name=email]",credentials.email);
+  await page.fill("#auth [name=password]",credentials.password);
+  await page.click("#auth button");
+  await page.waitForSelector("#android-continue");
+  console.log("OK · Acceso con correo y plan existente desde Android, sin otro cobro");
 
   // Acortar el período del banco de pruebas para ejercer el vencimiento
   // con la extensión real cargada y el panel abierto.

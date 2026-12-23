@@ -33,6 +33,7 @@ const template = await readFile("index.html", "utf8");
 const target = pages ? "pages" : "app";
 const html = template.replace(/<!-- (app|pages) -->([\s\S]*?)<!-- end -->/g,
   (_, section, content) => section === target ? content : "")
+  .replace("{{service}}", release.site)
   .replace("{{apkSize}}", (release.bytes / 1_000_000).toLocaleString("es-CO", { maximumFractionDigits: 1 }));
 await writeFile(output + "index.html", html);
 const dependencies = {

@@ -14,8 +14,8 @@ final class License {
         return context.getSharedPreferences("mirrow", Context.MODE_PRIVATE);
     }
 
-    static long verify(String value) {
-        if (value == null || value.length() > 2048) return 0;
+    static long verify(String value, String device) {
+        if (value == null || device == null || value.length() > 2048) return 0;
         try {
             String[] parts = value.split("\\.", -1);
             if (parts.length != 2) return 0;
@@ -27,10 +27,15 @@ final class License {
             JSONObject json = new JSONObject(new String(Base64.decode(parts[0], Base64.URL_SAFE), StandardCharsets.UTF_8));
             if (!BuildConfig.SITE.equals(json.getString("origin")) ||
                 !BuildConfig.ENVIRONMENT.equals(json.getString("environment")) ||
-                !"android".equals(json.getString("platform"))) return 0;
+                !"android".equals(json.getString("platform")) ||
+                !device.equals(json.getString("device"))) return 0;
             return json.getLong("until");
         } catch (Exception invalid) { return 0; }
     }
 
-    static long until(Context context) { return verify(state(context).getString("license", "")); }
+    static long until(Context context) {
+        SharedPreferences prefs = state(context);
+        if (!prefs.contains("session")) return 0;
+        return verify(prefs.getString("license", ""), prefs.getString("device",null));
+    }
 }

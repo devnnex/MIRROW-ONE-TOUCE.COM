@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { randomBytes, scrypt, timingSafeEqual, generateKeyPairSync, sign } from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual, generateKeyPairSync, sign, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { Problem, sha256 } from "./wompi.js";
 import { plans, addMonths } from "../shared/plans.js";
@@ -26,6 +26,11 @@ export function store(path, origin, environment) {
     CREATE INDEX IF NOT EXISTS by_user ON orders(owner,environment,approved);
     CREATE TABLE IF NOT EXISTS receipts(reference TEXT PRIMARY KEY REFERENCES orders(reference), seen INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS signing(id INTEGER PRIMARY KEY, privateKey TEXT, publicKey TEXT);
+    CREATE TABLE IF NOT EXISTS android_codes(
+      hash TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES accounts(id), environment TEXT NOT NULL,
+      challenge TEXT NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS android_sessions(
+      hash TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES accounts(id), environment TEXT NOT NULL, expires INTEGER NOT NULL);
   `);
   let key = sql.prepare("SELECT * FROM signing WHERE id=1").get();
   if (!key) {
@@ -54,6 +59,15 @@ export function store(path, origin, environment) {
 
   return {
     close: () => sql.close(), publicKey: key.publicKey, membership,
+    waitingForConfirmation() {
+      return sql.prepare(`SELECT reference FROM orders WHERE environment='test' AND status='PENDING'
+        AND created>? ORDER BY created DESC LIMIT 12`).all(Date.now()-86400000).map(row=>row.reference);
+    },
+    byTransaction(owner, id) {
+      if (typeof id !== "string") return null;
+      return sql.prepare(`SELECT status,plan,reference FROM orders
+        WHERE owner=? AND environment=? AND tx=?`).get(owner,environment,id);
+    },
     findOrder(owner, reference) {
       const order = typeof reference === "string" && sql.prepare(`SELECT status,plan,reference FROM orders
         WHERE owner=? AND environment=? AND reference=?`).get(owner,environment,reference);
@@ -96,8 +110,43 @@ export function store(path, origin, environment) {
     logout(token) {
       if (token) sql.prepare("DELETE FROM sessions WHERE hash=?").run(sha256(token));
     },
-    ticket(until, platform = "web") {
-      const data = Buffer.from(JSON.stringify({ origin, until, environment, platform })).toString("base64url");
+    authorizeAndroid(owner, challenge) {
+      if (typeof challenge !== "string" || !/^[\w-]{43}$/.test(challenge)) throw new Problem(400, "Vuelve a abrir Mirrow para continuar.");
+      if (!membership(owner).plus) throw new Problem(403, "Activa tu plan antes de conectar el teléfono.");
+      const code = random();
+      sql.prepare("DELETE FROM android_codes WHERE expires<=?").run(Date.now());
+      sql.prepare("INSERT INTO android_codes VALUES (?,?,?,?,?)").run(sha256(code),owner,environment,challenge,Date.now()+120000);
+      return code;
+    },
+    exchangeAndroid(code, verifier) {
+      if (![code, verifier].every(v => typeof v === "string" && /^[\w-]{43}$/.test(v))) {
+        throw new Problem(400, "Vuelve a iniciar sesión en Mirrow.");
+      }
+      const challenge = createHash("sha256").update(verifier).digest("base64url");
+      const row = sql.prepare(`DELETE FROM android_codes
+        WHERE hash=? AND environment=? AND challenge=? AND expires>? RETURNING owner`)
+        .get(sha256(code),environment,challenge,Date.now());
+      if (!row) throw new Problem(401, "Este enlace ya no es válido. Inicia sesión de nuevo.");
+      if (!membership(row.owner).plus) throw new Problem(403, "El plan ya no está activo.");
+      const token = random();
+      sql.prepare("DELETE FROM android_sessions WHERE expires<=?").run(Date.now());
+      sql.prepare("INSERT INTO android_sessions VALUES (?,?,?,?)").run(sha256(token),row.owner,environment,Date.now()+sessionAge*1000);
+      return token;
+    },
+    androidStatus(token) {
+      const row = token && sql.prepare(`SELECT owner,email,expires FROM android_sessions JOIN accounts ON owner=accounts.id
+        WHERE android_sessions.hash=? AND environment=? AND expires>?`).get(sha256(token),environment,Date.now());
+      if (!row) throw new Problem(401, "Inicia sesión en Mirrow.");
+      const {plan,until,plus} = membership(row.owner);
+      const validUntil = Math.min(until,row.expires,Date.now()+86400000);
+      return {email:row.email,plan,until,plus,environment,
+        ticket:plus ? this.ticket(validUntil,"android",sha256(token)) : null};
+    },
+    logoutAndroid(token) {
+      if (token) sql.prepare("DELETE FROM android_sessions WHERE hash=? AND environment=?").run(sha256(token),environment);
+    },
+    ticket(until, platform = "web", device) {
+      const data = Buffer.from(JSON.stringify({ origin, until, environment, platform, device })).toString("base64url");
       const signature = sign("sha256", Buffer.from(data), {
         key: key.privateKey, dsaEncoding: platform === "android" ? "der" : "ieee-p1363"
       }).toString("base64url");
@@ -115,6 +164,8 @@ export function store(path, origin, environment) {
     apply(tx, owner) {
       const row = sql.prepare("SELECT * FROM orders WHERE reference=? AND environment=?").get(tx.reference ?? "", environment);
       if (!row || (owner != null && row.owner !== owner)) throw new Problem(404, "No encontramos el pago en esta cuenta.");
+      const prior = sql.prepare("SELECT reference FROM orders WHERE environment=? AND tx=?").get(environment,tx.id);
+      if (prior && prior.reference!==row.reference) throw new Problem(409, "La transacción ya corresponde a otra orden.");
       if (tx.amount_in_cents !== row.amount || tx.currency !== "COP" || (row.tx && row.tx !== tx.id) ||
           !["PENDING", "APPROVED", "VOIDED", "DECLINED", "ERROR"].includes(tx.status)) {
         throw new Problem(409, "El pago no coincide con la orden.");

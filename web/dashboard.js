@@ -4,7 +4,7 @@ import { share, stop } from "./screen.js";
 
 export function dashboard() {
   const power = $("#power"), shareButton = $("#share");
-  let me = {}, status = null, checking = 0, expiryTimer, lastSync = 0;
+  let me = {}, status = null, checking = 0, expiryTimer, lastSync = 0, loadingAccount = 0;
   let openProfile = new URLSearchParams(location.search).has("perfil");
   const enabled = () => Boolean(status?.until > Date.now());
   const licensed = () => me.preview || isPlus(me);
@@ -50,11 +50,14 @@ export function dashboard() {
   }
 
   async function refresh(loadAccount = true) {
+    if (loadingAccount && !loadAccount) return;
     const generation = ++checking;
+    if (loadAccount) loadingAccount = generation;
     const [link, info] = await Promise.all([
       bridge("state").catch(() => null),
       loadAccount ? api("me").catch(err => { toast(err.message); }) : null
     ]);
+    if (generation === loadingAccount) loadingAccount = 0;
     if (generation !== checking) return;
     const changed = info && (me.email !== info.email || me.until !== info.until || me.plus !== info.plus);
     if (info) {
@@ -106,7 +109,7 @@ export function dashboard() {
   };
   refresh();
   setInterval(() => {
-    if (!document.hidden && !power.disabled) refresh(Date.now()-lastSync>60000);
+    if (!document.hidden && !power.disabled && !loadingAccount) refresh(Date.now()-lastSync>60000);
   }, 3500);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !power.disabled) refresh();

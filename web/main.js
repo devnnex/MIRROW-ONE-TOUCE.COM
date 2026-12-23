@@ -1,10 +1,14 @@
 import { $, navigation } from "./ui.js";
 import { demo } from "./demo.js";
-import { pricing, payment } from "./billing.js";
+import { pricing, payment, accessPage } from "./billing.js";
 import { dashboard } from "./dashboard.js";
 
 navigation();
-if (!import.meta.env.PAGES && location.pathname === "/app") {
+if (!import.meta.env.PAGES && location.pathname === "/acceso") {
+  document.title = "Mi cuenta · Mirrow";
+  $("#access-page").hidden = false;
+  accessPage();
+} else if (!import.meta.env.PAGES && location.pathname === "/app") {
   document.title = "Detector · Mirrow";
   $("#dashboard").hidden = false;
   dashboard();

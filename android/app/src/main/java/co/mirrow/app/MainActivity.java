@@ -16,7 +16,6 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.*;
-import java.io.InputStream;
 import java.text.DateFormat;
 import java.util.Date;
 
@@ -24,14 +23,20 @@ public final class MainActivity extends Activity {
     private static final int ACCENT = 0xffda410d, INK = 0xff1d1c1a, GRAY = 0xff625f5b;
     private SharedPreferences prefs;
     private LinearLayout column;
-    private TextView status, info, plan;
-    private Button power, permission;
+    private TextView status, info, plan, visualInfo;
+    private Button power, permission, login, logout, sync;
+    private DeviceAccount account;
     private Switch visual;
-    private final Runnable expiryCheck = this::refresh;
+    private final Runnable expiryCheck = () -> { refresh(); account.sync(); };
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = License.state(this);
+        account = new DeviceAccount(this,message->{
+            if (isDestroyed() || isFinishing()) return;
+            if (message!=null) Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            refresh();
+        });
         ScrollView scroll = new ScrollView(this);
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -62,21 +67,21 @@ public final class MainActivity extends Activity {
         boolean supported=Build.VERSION.SDK_INT>=34;
         visual.setEnabled(supported);
         visual.setChecked(supported && prefs.getBoolean("visual",false));
-        text(supported ? "Lee imágenes de YouTube en memoria. Si el botón solo está dibujado, puede simular un toque al confirmar «Saltar» en dos lecturas del anuncio. No guarda ni envía imágenes." :
+        visualInfo=text(supported ? "Lee imágenes de YouTube en memoria. Si el botón solo está dibujado, puede simular un toque al confirmar «Saltar» en dos lecturas del anuncio. No guarda ni envía imágenes." :
             "Tu versión usa los controles visibles. La lectura de imágenes requiere Android 14.",14,GRAY,false);
         visual.setOnCheckedChangeListener((v,enabled)->prefs.edit().putBoolean("visual",enabled).apply());
-        top(text("Mi plan",22,INK,true),29);
+        top(text("Mi cuenta",22,INK,true),29);
         plan = text("",16,GRAY,false);
-        button("Importar activación",INK,v->{
-            Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.setType("text/plain");
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            startActivityForResult(intent,42);
+        login=button("Continuar con correo",ACCENT,v->{
+            try { startActivity(account.signIn()); }
+            catch(Exception unavailable) { Toast.makeText(this,"Necesitas un navegador y un servidor HTTPS disponible.",Toast.LENGTH_LONG).show(); }
         });
-        top(text(BuildConfig.ENVIRONMENT.equals("prod") ?
-            "En el panel web de Mirrow, entra en tu cuenta y descarga la activación de Android. Guarda el archivo en este teléfono y selecciónalo aquí." :
-            "Esta beta requiere una activación de prueba. Si ya tienes tu archivo Mirrow-activacion.txt, guárdalo en el teléfono y selecciónalo aquí. No compartas tu archivo.",
-            14,GRAY,false),12);
+        sync=button("Actualizar mi plan",INK,v->account.sync());
+        logout=button("Cerrar sesión en este teléfono",INK,v->new AlertDialog.Builder(this)
+            .setTitle("Cerrar sesión").setMessage("El detector se detendrá. La sesión de tu navegador seguirá abierta.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Cerrar sesión",(d,i)->account.logout()).show());
+        if ("test".equals(BuildConfig.ENVIRONMENT)) top(text("Prueba con Wompi · Sin cargos reales",14,GRAY,false),18);
+        if (saved==null) account.handle(getIntent().getData());
     }
 
     private boolean connected() {
@@ -89,7 +94,7 @@ public final class MainActivity extends Activity {
     private void toggle() {
         if (prefs.getBoolean("enabled",false)) { prefs.edit().putBoolean("enabled",false).apply(); refresh(); return; }
         if (License.until(this) <= System.currentTimeMillis()) {
-            Toast.makeText(this,"Primero importa una activación vigente.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Inicia sesión y comprueba tu plan.",Toast.LENGTH_LONG).show();
             return;
         }
         if (!connected()) { explain(); return; }
@@ -105,25 +110,12 @@ public final class MainActivity extends Activity {
           .setPositiveButton("Abrir ajustes",(d,which)->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))).show();
     }
 
-    @Override protected void onActivityResult(int code,int result,Intent data) {
-        super.onActivityResult(code,result,data);
-        if (code!=42 || result!=RESULT_OK || data==null || data.getData()==null) return;
-        try (InputStream stream = getContentResolver().openInputStream(data.getData())) {
-            if (stream==null) throw new IllegalArgumentException();
-            byte[] bytes = new byte[2049];
-            int size=0,n;
-            while (size<bytes.length && (n=stream.read(bytes,size,bytes.length-size))>0) size+=n;
-            String value = new String(bytes,0,size,java.nio.charset.StandardCharsets.US_ASCII).trim();
-            if (size==bytes.length || License.verify(value)<=System.currentTimeMillis()) throw new IllegalArgumentException();
-            prefs.edit().putString("license",value).apply();
-            Toast.makeText(this,"Plan activado",Toast.LENGTH_SHORT).show();
-        } catch(Exception invalid) {
-            Toast.makeText(this,"Este archivo no es válido o el plan venció.",Toast.LENGTH_LONG).show();
-        }
-        refresh();
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        account.handle(intent.getData());
     }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume(); refresh(); account.sync(); }
     @Override protected void onPause() {
         plan.removeCallbacks(expiryCheck);
         super.onPause();
@@ -133,20 +125,31 @@ public final class MainActivity extends Activity {
         long remaining=until-System.currentTimeMillis();
         boolean valid=remaining>0, granted=connected();
         plan.removeCallbacks(expiryCheck);
-        if (valid) plan.postDelayed(expiryCheck, remaining);
+        if (valid) plan.postDelayed(expiryCheck, Math.min(remaining,900000L));
+        boolean logged=prefs.contains("session");
+        for(View control:new View[]{power,permission,visual,visualInfo})
+            control.setVisibility(valid ? View.VISIBLE : View.GONE);
+        login.setVisibility(valid ? View.GONE : View.VISIBLE);
+        login.setText(logged ? "Revisar mi cuenta" : "Continuar con correo");
+        logout.setVisibility(logged ? View.VISIBLE : View.GONE);
+        sync.setVisibility(logged ? View.VISIBLE : View.GONE);
+        visual.setChecked(prefs.getBoolean("visual",false) && Build.VERSION.SDK_INT>=34);
         boolean on=valid && granted && prefs.getBoolean("enabled",false);
         if (!on && prefs.getBoolean("enabled",false)) prefs.edit().putBoolean("enabled",false).apply();
-        status.setText((on ? "Activo" : "En pausa") + "   ·   " + prefs.getInt("count",0) + " saltos");
+        status.setText(valid ? (on ? "Activo" : "En pausa") + "   ·   " + prefs.getInt("count",0) + " saltos" :
+            logged ? "Plan por confirmar" : "Bienvenido a Mirrow");
         info.setText(on ? "Abre YouTube o YouTube Music. Mirrow pulsará «Saltar» una vez cuando aparezca el botón." :
-            !valid ? "Para empezar, ve a Mi plan y toca Importar activación." : !granted ? "Concede acceso a Mirrow en Accesibilidad." : "Todo listo para detectar «Saltar».");
+            !valid ? "Inicia sesión desde el navegador y elige un plan. Cuando aparezca tu confirmación, toca Continuar en la app." : !granted ? "Concede acceso a Mirrow en Accesibilidad." : "Todo listo para detectar «Saltar».");
         power.setText(on ? "Pausar detector" : "Activar detector");
         power.setEnabled(valid);
         power.setAlpha(valid ? 1f : .5f);
         permission.setText(granted ? "Administrar accesibilidad" : "Configurar accesibilidad");
-        String date=DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(until));
-        String membership=valid ? "Miembro Plus · Vence el " + date :
-            until>0 ? "Plan vencido el " + date + ". Importa una nueva activación." : "Sin activación vigente";
-        plan.setText((BuildConfig.ENVIRONMENT.equals("prod") ? "" : "Pruebas · ") + membership);
+        long paidUntil=prefs.getLong("until",0);
+        String date=DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(paidUntil));
+        String membership=valid ? "Miembro Plus · Plan " + prefs.getString("plan","") + "\nVence el " + date :
+            paidUntil>0 && paidUntil<=System.currentTimeMillis() ? "Plan vencido el " + date : "Conéctate a Internet para verificar tu plan.";
+        plan.setText(logged ? prefs.getString("email","")+"\n"+membership :
+            "Si ya pagaste, usa el mismo correo para recuperar tu plan. No necesitas volver a pagar.");
     }
 
     private int dp(int n) { return (int)(n * getResources().getDisplayMetrics().density+.5f); }

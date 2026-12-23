@@ -6,7 +6,7 @@ import { unzipSync } from "fflate";
 import { createApp } from "../server/app.js";
 
 const origin = "http://127.0.0.1:48742";
-const { app, db } = createApp({ DATA_DIR: ":memory:", APP_ORIGIN: origin });
+const { app, db } = createApp({ DATA_DIR: ":memory:", APP_ORIGIN: origin, LOCAL_PREVIEW: "1" });
 const server = app.listen(48742, "127.0.0.1");
 const folder = resolve("test-output/extension");
 mkdirSync(folder, {recursive:true});

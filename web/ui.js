@@ -70,17 +70,17 @@ async function nativeAndroid() {
   try {
     const me = await api("me");
     if (!dialog.open || !content.isConnected) return;
-    const active = me.preview || me.until > Date.now();
+    const active = me.plus && me.until > Date.now();
     modal("YouTube en Android", `
       <p>La versión beta requiere Android 10 o posterior. Para usarla en la app de YouTube necesitas instalar Mirrow y conceder acceso en Accesibilidad.</p>
       <ol>
         <li>Descarga e instala el APK en tu teléfono.</li>
-        <li>Descarga el archivo de activación de tu cuenta. Si estás en el computador, transfiere ambos archivos al teléfono.</li>
-        <li>En Mirrow, toca <b>Importar activación</b>. Selecciona el archivo, configura Accesibilidad y activa el detector.</li>
+        <li>Abre Mirrow y toca <b>Continuar con correo</b>. Inicia sesión con la cuenta de tu compra o crea una cuenta y elige tu plan.</li>
+        <li>Cuando veas tu plan Plus, toca <b>Continuar en la app</b>, configura Accesibilidad y activa el detector.</li>
       </ol>
-      <p class="notice">Desde Android 14 puedes activar la lectura visual de la ventana de YouTube. Las imágenes se procesan en memoria. Mantén tu archivo de activación en privado.</p>
+      <p class="notice">Desde Android 14 puedes activar la lectura visual de la ventana de YouTube. Las imágenes se procesan en memoria.</p>
       ${me.androidReady ? '<a class="btn dark" download="Mirrow-Android.apk" href="/mirrow-android.apk"><img src="/android.svg" alt="" width="27" height="16">Descargar APK beta</a>' : '<p>El APK todavía no está publicado en este servidor.</p>'}
-      ${active ? '<button class="btn primary" id="android-ticket">Descargar activación</button>' :
+      ${active ? '<p>Tu plan Plus está activo. Usa el mismo correo en la app.</p>' :
         me.email ? '<a class="btn primary" href="/#planes" id="choose-plan">Ver planes</a>' :
         '<button class="btn primary" id="login-android">Ingresar para activar</button>'}
       <div class="error" role="alert"></div>
@@ -90,18 +90,6 @@ async function nativeAndroid() {
     if ($("#login-android")) $("#login-android").onclick = async () => {
       const { auth } = await import("./billing.js");
       auth(nativeAndroid);
-    };
-    if ($("#android-ticket")) $("#android-ticket").onclick = async () => {
-      try {
-        const { ticket } = await api("license", { platform: "android" });
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(new Blob([ticket], { type: "text/plain" }));
-        link.download = "Mirrow-activacion.txt";
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(link.href), 20000);
-      } catch (err) { if ($(".error")) $(".error").textContent = err.message; }
     };
   } catch (err) { if (content.isConnected) content.nextElementSibling.textContent = err.message; }
 }
@@ -116,17 +104,18 @@ export function setup(platform = device, browserOnly = false) {
 
 function installationGuide(platform) {
   const guides = {
-    android: `<p>Necesitas Android 10 o posterior y una activación de prueba para usar el detector.</p>
+    android: `<p>Necesitas Android 10 o posterior y una cuenta con un plan activo.</p>
       <ol>
         <li>Descarga la app en tu teléfono. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b>.</li>
-        <li>Abre Mirrow. En <b>Mi plan</b>, toca <b>Importar activación</b> y elige tu archivo <b>Mirrow-activacion.txt</b>.</li>
+        <li>Abre Mirrow y toca <b>Continuar con correo</b>. Inicia sesión o crea una cuenta. Si aún no tienes un plan, elige uno y completa el pago de prueba.</li>
+        <li>Cuando veas <b>Miembro Plus</b>, toca <b>Continuar en la app</b>.</li>
         <li>Toca <b>Configurar accesibilidad</b> y revisa el permiso para detectar y pulsar «Saltar» en YouTube. Si lo aceptas, vuelve a Mirrow y toca <b>Activar detector</b>.</li>
       </ol>
       <p class="notice">Si Android restringe la instalación o el permiso, el detector no estará disponible en ese dispositivo.</p>`,
     iphone: `<p>En iPhone, Mirrow funciona con YouTube en Safari y la extensión Userscripts. No puede pulsar botones dentro de la app de YouTube.</p>
-      <p>La descarga de esta beta es para Android. Puedes probar la demo en Safari sin instalar nada.</p>`,
+      <p>Inicia sesión en Safari y abre el panel para conectar el complemento.</p>`,
     pc: `<p>En el computador, Mirrow usa un complemento para Chrome o Edge. Se instala desde el panel de tu cuenta.</p>
-      <p>Esta beta ofrece la descarga para Android. Puedes probar la demo en tu navegador.</p>`
+      <p>Entra con tu correo y abre la opción Conectar en el panel de Mirrow.</p>`
   };
   modal("Cómo instalar", `
     <div class="chooser">${[["android","Android"],["iphone","iPhone"],["pc","Computador"]].map(([key,label]) =>
@@ -141,10 +130,10 @@ function installationGuide(platform) {
     download.setAttribute("aria-label", "Descargar Mirrow para Android");
     $("#modal-content").append(download);
   } else {
-    const button = document.createElement("button");
+    const button = document.createElement("a");
     button.className = "btn primary";
-    button.textContent = "Probar demo";
-    button.onclick = () => { dialog.close(); $("#try").click(); };
+    button.textContent = "Entrar a Mirrow";
+    button.href = $("#sign-in").href;
     $("#modal-content").append(button);
   }
 }
@@ -200,7 +189,7 @@ export function navigation() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") toggle(false); });
   document.querySelectorAll("[data-device]").forEach(b => b.onclick = () => setup(b.dataset.device));
   $("#privacy-btn").onclick = () => modal("Privacidad", import.meta.env.PAGES ?
-    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>La app para Android usa Accesibilidad para leer y pulsar «Saltar» en YouTube y YouTube Music. La lectura visual opcional procesa las imágenes en el teléfono, sin guardarlas ni enviarlas. Tu activación y el contador de saltos se guardan en el dispositivo.</p>" : `
+    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>El servidor de Mirrow gestiona tu correo, tu sesión y el estado del plan. Wompi procesa el pago de prueba.</p><p>La app para Android usa Accesibilidad para leer y pulsar «Saltar» en YouTube y YouTube Music. La lectura visual opcional procesa las imágenes en el teléfono, sin guardarlas ni enviarlas. Tu sesión y el contador de saltos se guardan en el dispositivo.</p>" : `
     <p>La detección y la lectura opcional de pantalla se procesan en tu navegador o en el complemento Android. Mirrow no sube ni almacena capturas o títulos de videos.</p>
     <p>El complemento conserva en tu dispositivo la activación, el número de saltos y la hora del último clic.</p>
     <p>Si creas una cuenta, el servidor guarda tu correo, la contraseña protegida con scrypt y las referencias y estados de tus pagos. Una cookie de sesión permite reconocerte durante 30 días.</p>
@@ -222,6 +211,7 @@ function installApp() {
   let prompt;
   const install = $("#install");
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (location.pathname !== "/") $("#sign-in").hidden = true;
   if (location.pathname === "/app") {
     $("#open-app").hidden = true;
     install.hidden = Boolean(standalone);

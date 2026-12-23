@@ -5,26 +5,32 @@ import { resolve } from "node:path";
 import { store } from "./store.js";
 import { settings, checkout, validEvent, transaction, reconcile, Problem } from "./wompi.js";
 import { integrations } from "./integrations.js";
+import { sandboxSync } from "./sandbox.js";
+import release from "../android/release.json" with {type:"json"};
 
 export function createApp(env = process.env, request = fetch) {
-  const site = new URL(env.APP_ORIGIN || "http://127.0.0.1:48731");
+  const site = new URL(env.APP_ORIGIN || (env.RAILWAY_PUBLIC_DOMAIN ? "https://" + env.RAILWAY_PUBLIC_DOMAIN : "http://127.0.0.1:48731"));
   const origin = site.origin;
   const local = ["127.0.0.1", "localhost"].includes(site.hostname);
   const secure = site.protocol === "https:";
   const gateway = settings(env);
-  const preview = local && !gateway.enabled && gateway.mode === "test" && env.LOCAL_PREVIEW !== "0";
+  const preview = local && !gateway.enabled && gateway.mode === "test" && env.LOCAL_PREVIEW === "1";
   if ((!local && !secure) || (gateway.mode === "prod" && !secure) ||
       site.pathname !== "/" || site.username || site.password) {
     throw Error("El dominio público debe usar HTTPS, sin rutas ni credenciales.");
   }
   const environment = preview ? "preview" : gateway.mode;
-  const dataDir = env.DATA_DIR || ".data";
+  const dataDir = env.DATA_DIR || env.RAILWAY_VOLUME_MOUNT_PATH || ".data";
+  if (env.RAILWAY_ENVIRONMENT_ID && (!secure || !env.RAILWAY_VOLUME_MOUNT_PATH || dataDir !== env.RAILWAY_VOLUME_MOUNT_PATH || !gateway.enabled)) {
+    throw Error("Configura el dominio HTTPS, el volumen persistente y las credenciales de Wompi en Railway.");
+  }
   if (dataDir !== ":memory:") mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const db = store(dataDir === ":memory:" ? dataDir : resolve(dataDir, "mirrow.sqlite"), origin, environment);
   const pack = integrations(origin, db.publicKey, environment, local && dataDir !== ":memory:");
   const apk = resolve("Mirrow-Android.apk");
-  const androidReady = existsSync(apk) && existsSync(apk + ".json") &&
-    readFileSync(apk + ".json", "utf8") === JSON.stringify({origin, environment, publicKey:db.publicKey});
+  const published = release.site === origin && release.environment === environment && release.publicKey === db.publicKey;
+  const androidReady = published || (existsSync(apk) && existsSync(apk + ".json") &&
+    readFileSync(apk + ".json", "utf8") === JSON.stringify({origin, environment, publicKey:db.publicKey}));
   const cookie = secure ? "__Host-mirrow" : "mirrow";
   const flags = "; Path=/; HttpOnly; SameSite=Lax" + (secure ? "; Secure" : "");
   const app = express();
@@ -32,7 +38,8 @@ export function createApp(env = process.env, request = fetch) {
     ? " https://checkout.wompi.co/widget.js; style-src 'self' 'unsafe-inline'; frame-src https://checkout.wompi.co"
     : "";
   app.disable("x-powered-by");
-  if (env.TRUST_PROXY === "1") app.set("trust proxy", 1);
+  if (env.TRUST_PROXY === "1" || env.RAILWAY_ENVIRONMENT_ID) app.set("trust proxy", 1);
+  app.get("/health", (req,res) => res.json({ok:true}));
   app.use((req, res, next) => {
     if (req.headers.host !== site.host) return res.sendStatus(421);
     res.set({
@@ -48,10 +55,31 @@ export function createApp(env = process.env, request = fetch) {
     message: { error: "Demasiados intentos. Vuelve a intentarlo en unos minutos." }
   });
   app.use("/api", express.json({ limit: "48kb" }));
+  sandboxSync(app,gateway,db,env.SANDBOX_SYNC_PUBLIC_KEY,origin,limit(60,1));
+  // Las sesiones de Android solo sirven para consultar el plan en la app.
+  // El canje requiere el secreto generado en ese teléfono y un código de un solo uso.
+  const bearer = req => /^Bearer ([\w-]{43})$/.exec(req.get("Authorization"))?.[1];
+  app.post("/api/android/exchange", limit(20,5), (req,res) => {
+    const token = db.exchangeAndroid(req.body?.code, req.body?.verifier);
+    res.json({token, ...db.androidStatus(token)});
+  });
+  app.get("/api/android/status", limit(120,5), (req,res) => res.json(db.androidStatus(bearer(req))));
+  app.post("/api/android/logout", limit(15,5), (req,res) => {
+    db.logoutAndroid(bearer(req));
+    res.json({ok:true});
+  });
   app.post("/api/wompi/events", async (req, res) => {
     if (!validEvent(gateway, req.body)) throw new Problem(401, "Firma inválida.");
     if (req.body.event === "transaction.updated") {
-      const tx = await transaction(gateway, req.body.data?.transaction?.id, request);
+      const event = req.body.data?.transaction;
+      if (typeof event?.id !== "string" || !/^[\w-]{1,120}$/.test(event.id)) throw new Problem(400, "Transacción inválida.");
+      let tx;
+      try { tx = await transaction(gateway, event.id, request); } catch (err) {
+        // El evento ya tiene la firma de Wompi. Solo el sandbox admite la
+        // notificación firmada cuando la consulta adicional no está disponible.
+        if (gateway.mode!=="test" || err.status!==502) throw err;
+        tx = {...event,finalized_at:undefined};
+      }
       try { db.apply(tx); } catch (err) {
         // Un comercio puede compartir el endpoint con otras referencias.
         if (err.status !== 404) throw err;
@@ -79,6 +107,7 @@ export function createApp(env = process.env, request = fetch) {
       payments: gateway.enabled ? gateway.mode : null, preview, androidReady
     });
   });
+  app.get("/api/android/config", (req,res) => res.json({origin,environment,publicKey:db.publicKey}));
   app.post(["/api/register", "/api/login"], limit(10, 10), async (req, res) => {
     const { token, sessionAge } = await db.authenticate(req.path.split("/").pop(), req.body ?? {});
     db.logout(req.token);
@@ -90,10 +119,15 @@ export function createApp(env = process.env, request = fetch) {
     res.setHeader("Set-Cookie", cookie + "=" + flags + "; Max-Age=0");
     res.json({ ok: true });
   });
+  app.post("/api/android/authorize", limit(20,5), (req,res) => {
+    res.json({code:db.authorizeAndroid(user(req),req.body?.challenge)});
+  });
   app.post("/api/license", limit(45, 5), (req, res) => {
-    const until = preview ? Date.now() + 86400000 : db.membership(user(req)).until;
+    const android = req.body?.platform === "android";
+    const until = preview && !android ? Date.now() + 86400000 : db.membership(user(req)).until;
     if (until <= Date.now()) throw new Problem(403, "Activa un plan para usar el detector.");
-    res.json({ ticket: db.ticket(until, req.body?.platform === "android" ? "android" : "web"), until });
+    if (android) throw new Problem(410, "Actualiza la app de Mirrow e inicia sesión con tu correo.");
+    res.json({ ticket: db.ticket(until), until });
   });
   app.post("/api/checkout", limit(12, 5), (req, res) => {
     if (!gateway.enabled) throw new Problem(503, "Los pagos con Wompi todavía no están habilitados.");
@@ -105,7 +139,12 @@ export function createApp(env = process.env, request = fetch) {
     if (req.body?.reference != null) {
       return res.json(await reconcile(gateway, db, owner, req.body.reference, request));
     }
-    const tx = await transaction(gateway, req.body?.id, request);
+    let tx;
+    try { tx = await transaction(gateway, req.body?.id, request); } catch(err) {
+      const known = db.byTransaction(owner,req.body?.id);
+      if (err.status===502 && gateway.mode==="test" && known && known.status!=="PENDING") return res.json(known);
+      throw err;
+    }
     res.json(db.apply(tx, owner));
   });
   app.post("/api/payment/seen", (req, res) => {
@@ -114,9 +153,10 @@ export function createApp(env = process.env, request = fetch) {
   });
 
   app.get("/mirrow.zip", (req, res) => res.attachment("mirrow.zip").send(pack.archive));
-  if (androidReady) app.get("/mirrow-android.apk", (req, res) => res.download(apk));
+  if (published) app.get("/mirrow-android.apk", (req,res) => res.redirect("https://devnnex.github.io/MIRROW-ONE-TOUCE.COM/mirrow-android.apk"));
+  else if (androidReady) app.get("/mirrow-android.apk", (req, res) => res.download(apk));
   app.get("/mirrow.user.js", (req, res) => res.type("js").send(pack.mobile));
-  app.get(["/", "/app", "/pago"], (req, res) => res.sendFile(resolve("dist/site/index.html")));
+  app.get(["/", "/app", "/pago", "/acceso"], (req, res) => res.sendFile(resolve("dist/site/index.html")));
   app.use(express.static("dist/site", { index: false, redirect: false, maxAge: 0, cacheControl: false }));
   app.use((req, res) => res.status(404).json({ error: "No encontramos esta página." }));
   app.use((err, req, res, next) => {

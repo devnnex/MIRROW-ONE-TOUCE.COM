@@ -1,6 +1,6 @@
 import test from "node:test";
 import { strict as assert } from "node:assert";
-import { createPublicKey, verify } from "node:crypto";
+import { createPublicKey, verify, randomBytes, createHash } from "node:crypto";
 import { createApp } from "../server/app.js";
 import { settings, sha256, checkout } from "../server/wompi.js";
 import { addMonths, plans } from "../shared/plans.js";
@@ -32,6 +32,67 @@ test("Precios de los planes y meses de calendario",()=>{
   assert.equal(plans.anual.pesos/12,15000);
   assert.equal(addMonths(Date.UTC(2028,0,31),1),Date.UTC(2028,1,29));
   assert.equal(addMonths(Date.UTC(2028,1,29),12),Date.UTC(2029,1,28));
+});
+
+test("Android requiere pago aprobado y canje de un solo uso ligado al teléfono", async t=>{
+  const site="http://127.0.0.1:48751";
+  const now=Date.now();
+  t.mock.timers.enable({apis:["Date"],now});
+  const {app,db}=createApp({...env,APP_ORIGIN:site},async()=>Response.json({}, {status:403}));
+  const server=app.listen(48751,"127.0.0.1");
+  t.after(()=>{server.close();db.close()});
+  let cookie="";
+  const call=async(path,data,status=200,token)=>{
+    const headers={"Content-Type":"application/json"};
+    if (token) headers.Authorization="Bearer "+token;
+    else if (path!=="android/exchange") Object.assign(headers,{Cookie:cookie,Origin:site});
+    const r=await fetch(site+"/api/"+path,{method:data?"POST":"GET",headers,body:data && JSON.stringify(data)});
+    assert.equal(r.status,status,path);
+    if(r.headers.has("set-cookie")) cookie=r.headers.get("set-cookie").split(";")[0];
+    return r.headers.get("content-type").includes("application/json") ? r.json() : null;
+  };
+  const verifier=randomBytes(32).toString("base64url");
+  const challenge=createHash("sha256").update(verifier).digest("base64url");
+  await call("android/authorize",{challenge},401);
+  await call("register",{email:"telefono@example.org",password:"test-android-access"});
+  const {widget}=await call("checkout",{plan:"mensual"});
+  await call("android/authorize",{challenge},403);
+  const tx={reference:widget.reference,amount_in_cents:widget.amountInCents,currency:"COP",id:"test-mobile-01",status:"APPROVED"};
+  const event={event:"transaction.updated",environment:"test",data:{transaction:tx},timestamp:Math.floor(now/1000),
+    signature:{properties:["transaction.id","transaction.status","transaction.amount_in_cents"]}};
+  const send=async()=>{
+    event.signature.checksum=sha256(tx.id+tx.status+tx.amount_in_cents+event.timestamp+env.WOMPI_EVENTS_SECRET);
+    await call("wompi/events",event);
+  };
+  await send();
+  await send();
+  assert.equal((await call("payment",{id:tx.id})).status,"APPROVED");
+  const {code}=await call("android/authorize",{challenge});
+  await call("android/exchange",{code,verifier:randomBytes(32).toString("base64url")},401);
+  const session=await call("android/exchange",{code,verifier});
+  assert.equal(session.plus,true);
+  assert.equal(session.email,"telefono@example.org");
+  assert.equal(session.until,addMonths(now,1));
+  const [claim,sig]=session.ticket.split(".");
+  const key=createPublicKey({key:Buffer.from(db.publicKey,"base64"),format:"der",type:"spki"});
+  assert.ok(verify("sha256",Buffer.from(claim),key,Buffer.from(sig,"base64url")));
+  const grant=JSON.parse(Buffer.from(claim,"base64url"));
+  assert.equal(grant.device,sha256(session.token));
+  assert.equal(grant.until,now+86400000);
+  await call("android/exchange",{code,verifier},401);
+  await call("android/status",undefined,401);
+  await call("android/status",undefined,401,cookie.split("=")[1]);
+  assert.equal((await call("android/status",undefined,200,session.token)).plus,true);
+  const later=await call("android/authorize",{challenge});
+  t.mock.timers.setTime(now+120001);
+  await call("android/exchange",{code:later.code,verifier},401);
+  tx.status="VOIDED";
+  await send();
+  const revoked=await call("android/status",undefined,200,session.token);
+  assert.equal(revoked.plus,false);
+  assert.equal(revoked.ticket,null);
+  await call("android/logout",{},200,session.token);
+  await call("android/status",undefined,401,session.token);
 });
 
 test("Wompi rechaza mezcla de ambientes y firma un checkout HTTPS",()=>{
@@ -149,14 +210,15 @@ test("Cuentas, firma de eventos, confirmación privada, renovación, reembolso y
   await post("wompi/events",event);
   await post("payment",{id:tx.id});
   assert.equal((await me()).until,first);
-  for (const platform of ["web","android"]) {
-    const {ticket}=await post("license",{platform});
+  await post("license",{platform:"android"},410);
+  {
+    const {ticket}=await post("license",{platform:"web"});
     const [data,sig]=ticket.split(".");
     const key=createPublicKey({key:Buffer.from(db.publicKey,"base64"),format:"der",type:"spki"});
-    assert.ok(verify("sha256",Buffer.from(data),{key,dsaEncoding:platform==="android"?"der":"ieee-p1363"},Buffer.from(sig,"base64url")));
+    assert.ok(verify("sha256",Buffer.from(data),{key,dsaEncoding:"ieee-p1363"},Buffer.from(sig,"base64url")));
     const grant=JSON.parse(Buffer.from(data,"base64url"));
     assert.equal(grant.until,first);
-    assert.equal(grant.platform,platform);
+    assert.equal(grant.platform,"web");
   }
   const renewal=await post("checkout",{plan:"anual"});
   assert.equal(renewal.widget.amountInCents,18000000);

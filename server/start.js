@@ -7,7 +7,7 @@ function showApp() {
   execFile("explorer.exe", [origin + "/"], { windowsHide: true }, () => {});
 }
 const port = Number(process.env.PORT || new URL(origin).port || 48731);
-const server = app.listen(port, process.env.HOST || "127.0.0.1", () => {
+const server = app.listen(port, process.env.HOST || (process.env.RAILWAY_ENVIRONMENT_ID ? "0.0.0.0" : "127.0.0.1"), () => {
   console.log("Mirrow · " + origin + (preview ? " · pruebas locales sin cobros" : ""));
   if (open) showApp();
 });

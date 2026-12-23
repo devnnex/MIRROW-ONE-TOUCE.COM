@@ -9,6 +9,7 @@ dist/
 *.key
 Mirrow-activacion*.txt
 acceso-sandbox*.txt
+acceso-railway*.txt
 .runtime/
 test-output/
 *.log

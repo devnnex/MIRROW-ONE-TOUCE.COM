@@ -35,7 +35,7 @@ public final class DetectorService extends AccessibilityService {
     private int visited;
     private final Runnable scan = this::inspect;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (settings,key) -> {
-        if ("license".equals(key)) expires = License.until(this);
+        if (key == null || "license".equals(key) || "session".equals(key)) expires = License.until(this);
         if ("enabled".equals(key) || "license".equals(key)) schedule(0);
     };
 
