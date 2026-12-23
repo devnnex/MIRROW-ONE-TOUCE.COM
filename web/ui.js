@@ -65,7 +65,7 @@ const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfor
 export const device = apple ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : "pc";
 
 const androidGuide = `
-  <p>En Android 9 o posterior, el botón activa los saltos, reduce el volumen del anuncio y pulsa «Reproducir ahora» o «Play now» si YouTube deja detenido el video.</p>
+  <p>En Android 9 o posterior, el botón activa los saltos, reduce el volumen del anuncio y recupera tu volumen cuando termina si no lo cambiaste. También pulsa «Reproducir ahora» o «Play now» si YouTube deja detenido el video.</p>
   <ol>
     <li>Descarga la app. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b> o <b>Actualizar</b>.</li>
     <li>Abre Mirrow e inicia sesión con el correo de tu compra. Si ya estás conectado, verás tu plan Plus.</li>
