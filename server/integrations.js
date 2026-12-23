@@ -12,8 +12,8 @@ export function integrations(origin, publicKey, environment, local) {
   const extension = {
     manifest_version: 3,
     name: "Mirrow",
-    version: "1.2.0",
-    description: "Baja el volumen durante los anuncios de YouTube y pulsa Saltar o Skip cuando está disponible.",
+    version: "1.3.0",
+    description: "Baja el volumen durante los anuncios, pulsa Saltar o Skip y reanuda YouTube con Reproducir ahora.",
     permissions: ["storage"],
     content_scripts: [{ matches: [...hosts, site.protocol + "//" + site.hostname + "/*"], js: ["mirrow.js"], run_at: "document_start" }],
     icons: { 128: "icon.png" },
@@ -33,7 +33,7 @@ export function integrations(origin, publicKey, environment, local) {
   }
   const mobile = [
     "// ==UserScript==", "// @name        Mirrow", "// @namespace   " + origin,
-    "// @version     1.2.0", "// @description Baja el volumen y detecta Saltar o Skip en YouTube web.",
+    "// @version     1.3.0", "// @description Baja el volumen, detecta Saltar o Skip y reanuda YouTube web.",
     ...[...hosts, site.protocol + "//" + site.hostname + "/*"].map(match => "// @match       " + match),
     "// @run-at      document-end", "// @noframes", "// @inject-into content",
     "// @grant       GM.getValue", "// @grant       GM.setValue", "// ==/UserScript==",

@@ -30,6 +30,7 @@ async function status() {
   $("hint").textContent=!ready?"Abre el panel y activa Mirrow con tu plan para conectar este navegador.":
     !on?"Enciende el detector para saltar anuncios en YouTube.":
     video?.reduced?"Anuncio en curso · Volumen reducido al 20 % del nivel anterior.":
+    video?.resume?"Reanudando el video con «Reproducir ahora» o «Play now».":
     video?.playing?"Video en reproducción. Esperando «Saltar» o «Skip».":
     video?"YouTube conectado. Reproduce un video para empezar.":
     "Abre YouTube o recarga su pestaña si ya estaba abierta.";

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fcfbf8">
-  <meta name="description" content="Mirrow baja el volumen durante los anuncios de YouTube y pulsa Saltar o Skip cuando aparece el botón. Prueba la demo y revisa la compatibilidad con tu dispositivo.">
+  <meta name="description" content="Mirrow baja el volumen durante los anuncios de YouTube, pulsa Saltar o Skip y reanuda videos cuando aparece Reproducir ahora.">
   <title>Mirrow · Saltos automáticos para YouTube</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-180.png">
@@ -38,7 +38,7 @@
 <main id="home" hidden>
   <section class="hero container">
     <h1>Tú dale play. <span>Mirrow salta.</span></h1>
-    <p>Baja el volumen de los anuncios de YouTube y pulsa «Saltar» o «Skip» por ti.</p>
+    <p>Baja el volumen de anuncios, pulsa «Saltar» o «Skip» y reanuda el video si YouTube muestra «Reproducir ahora».</p>
     <div class="actions">
       <a id="android-download" class="btn dark" href="./mirrow-android.apk" download="Mirrow-Android.apk" aria-label="Instalar para Android" title="Descargar APK beta de Mirrow para Android 9 o posterior" hidden>
         <img src="./android.svg" alt="" width="27" height="16">
@@ -75,19 +75,19 @@
     <div class="steps">
       <article><i data-lucide="puzzle"></i><h3>Activa Mirrow</h3><p>Entra con tu cuenta Plus. En Android, toca «Activar Mirrow» y elige un video en la app. En el navegador, conecta el complemento desde tu panel.</p></article>
       <article><i data-lucide="scan-text"></i><h3>Reproduce en YouTube</h3><p>Cuando detecta un anuncio, Mirrow reduce el volumen y busca el botón «Saltar» o «Skip».</p></article>
-      <article><i data-lucide="mouse-pointer-click"></i><h3>Vuelve al video</h3><p>Mirrow pulsa el botón cuando se habilita. Al terminar el anuncio, recupera tu volumen si no lo cambiaste.</p></article>
+      <article><i data-lucide="mouse-pointer-click"></i><h3>Vuelve al video</h3><p>Mirrow pulsa el botón cuando se habilita. Si YouTube detiene la reproducción, pulsa «Reproducir ahora» cuando aparezca.</p></article>
     </div>
   </section>
   <section id="compatibilidad" class="section container">
     <div class="split">
       <div>
         <h2>En tus dispositivos</h2>
-        <p>En Android y en la app de prueba para iPhone, reproduce videos dentro de Mirrow. En el computador usa el complemento.</p>
+        <p>Usa Mirrow en el navegador y como PWA en teléfonos. El detector funciona en YouTube web cuando el navegador permite ejecutar el complemento.</p>
       </div>
       <div class="devices">
         <button data-device="pc"><i data-lucide="monitor"></i><span>Computador <small>Chrome o Edge</small></span><i data-lucide="arrow-up-right"></i></button>
         <button data-device="android"><img src="./android.svg" alt="" width="25" height="15"><span>Android <small>Reproductor de Mirrow · Android 9 o posterior</small></span><i data-lucide="arrow-up-right"></i></button>
-        <button data-device="iphone"><i data-lucide="smartphone"></i><span>iPhone <small>App de prueba con Expo Go</small></span><i data-lucide="arrow-up-right"></i></button>
+        <button data-device="iphone"><i data-lucide="smartphone"></i><span>iPhone <small>Safari y PWA · YouTube web</small></span><i data-lucide="arrow-up-right"></i></button>
       </div>
     </div>
   </section>

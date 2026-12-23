@@ -17,7 +17,8 @@ export function dashboard() {
     power.setAttribute("aria-pressed", String(active));
     power.setAttribute("aria-label", label);
     $("#power-title").textContent = label;
-    $("#power-info").textContent = active ? "Volumen reducido en anuncios y clic en «Saltar» o «Skip»."
+    $("#power-info").textContent = active ? status?.resume ? "Reanudando con «Reproducir ahora» o «Play now»."
+      : "Salta anuncios y reanuda el video si YouTube lo detiene."
       : !status ? "Conecta el complemento para empezar." : !licensed() ? "Elige un plan o inicia sesión para continuar." : "Un clic por cada aparición de «Saltar» o «Skip».";
     $("#count").textContent = status?.count ?? 0;
     $("#last").textContent = status?.last ? new Date(status.last).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }) : "—";

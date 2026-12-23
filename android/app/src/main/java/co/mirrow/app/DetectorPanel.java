@@ -65,7 +65,7 @@ final class DetectorPanel {
         if (!licensed() || prompt!=null && prompt.isShowing()) return;
         if (Activation.connected(app)) { Activation.enable(app); update(); return; }
         prompt=new AlertDialog.Builder(app).setTitle("Usar también la app de YouTube")
-            .setMessage("Para pulsar «Saltar» o «Skip» en YouTube y YouTube Music, Android pide Accesibilidad. Este permiso permite leer controles y actuar sobre ellos. Mirrow solo lo usa en esas apps, sin tomar capturas.\n\nDurante los anuncios ajusta el volumen multimedia del teléfono. Lo restaura si no cambias el nivel ni la salida.\n\nEn Accesibilidad, elige Mirrow y activa el servicio. Puedes pausarlo aquí cuando quieras.")
+            .setMessage("Para pulsar «Saltar», «Skip» o «Reproducir ahora» en YouTube y YouTube Music, Android pide Accesibilidad. Este permiso permite leer controles y actuar sobre ellos. Mirrow solo lo usa en esas apps, sin tomar capturas.\n\nDurante los anuncios ajusta el volumen multimedia del teléfono. Lo restaura si no cambias el nivel ni la salida.\n\nEn Accesibilidad, elige Mirrow y activa el servicio. Puedes pausarlo aquí cuando quieras.")
             .setPositiveButton("Abrir Accesibilidad",(d,i)->{
                 if (!licensed()) return;
                 Activation.integrated(app,false);
@@ -114,10 +114,10 @@ final class DetectorPanel {
         String copy;
         if (!plus) copy="Toca el botón para revisar tu membresía y recuperar el acceso.";
         else if (pending) copy="El reproductor integrado está activo. Esperando el permiso de Android para YouTube.";
-        else if (external) copy="Ya puedes abrir YouTube o YouTube Music. Mirrow baja el volumen, pulsa «Saltar» o «Skip» y restaura el audio.";
+        else if (external) copy="Ya puedes abrir YouTube o YouTube Music. Mirrow baja el volumen, pulsa «Saltar» o «Skip» y reanuda si aparece «Reproducir ahora».";
         else if (onlyHere) copy="Volumen y saltos activos en el reproductor integrado. Para añadir la app de YouTube, entra en Mi perfil.";
         else if (prefs.getBoolean(Activation.INTERNAL_ONLY,false)) copy="Activa los saltos y el ajuste de volumen en el reproductor de Mirrow.";
-        else copy="Baja el volumen de los anuncios, pulsa «Saltar» o «Skip» y recupera el volumen al terminar.";
+        else copy="Baja el volumen de anuncios, pulsa «Saltar» o «Skip» y reanuda si aparece «Reproducir ahora».";
         hint.setText(copy);
         count.setText(String.valueOf(prefs.getInt("count",0)));
         long time=prefs.getLong("last_skip",0);

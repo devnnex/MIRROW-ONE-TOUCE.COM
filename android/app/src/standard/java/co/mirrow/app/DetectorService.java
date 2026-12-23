@@ -25,6 +25,8 @@ public final class DetectorService extends AccessibilityService {
     private SharedPreferences prefs;
     private long expires,lastScan;
     private int previousWindow=-1;
+    private int resumeWindow=-1,resumeAttempts;
+    private long lastResume;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener=(state,key)->{
         if ("count".equals(key) || "last_skip".equals(key)) return;
         if (key==null || "license".equals(key) || "session".equals(key)) expires=License.until(this);
@@ -57,6 +59,9 @@ public final class DetectorService extends AccessibilityService {
         confirmation.cancel();
         rules.missing(SystemClock.elapsedRealtime());
         previousWindow=-1;
+        resumeWindow=-1;
+        resumeAttempts=0;
+        lastResume=0;
         if (volume!=null) volume.update(false);
     }
 
@@ -73,7 +78,7 @@ public final class DetectorService extends AccessibilityService {
     }
 
     static final class Controls {
-        AccessibilityNodeInfo button,label;
+        AccessibilityNodeInfo button,label,resumeButton,resumeLabel;
         boolean ad,ending;
         int visited;
 
@@ -102,6 +107,19 @@ public final class DetectorService extends AccessibilityService {
                         }
                     }
                 }
+                if (resumeButton==null && node.isEnabled() && Rules.resumeLabelled(text,description)) {
+                    AccessibilityNodeInfo candidate=node;
+                    for (int i=0; candidate!=null && i<3; i++,candidate=candidate.getParent()) {
+                        if (!candidate.isVisibleToUser() || !candidate.isEnabled()
+                                || !Rules.target(candidate.getPackageName())) break;
+                        if (candidate.isClickable() && (String.valueOf(candidate.getClassName()).endsWith("Button")
+                                || candidate.getChildCount()<=3)) {
+                            resumeButton=candidate;
+                            resumeLabel=node;
+                            break;
+                        }
+                    }
+                }
             }
             for (int i=0; i<node.getChildCount() && visited<550; i++) inspect(node.getChild(i),depth+1);
         }
@@ -116,6 +134,15 @@ public final class DetectorService extends AccessibilityService {
                 && button.isVisibleToUser() && button.isClickable() && button.isEnabled()
                 && button.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
+        boolean clickResume(int window) {
+            return resumeButton!=null && resumeLabel!=null && resumeButton.getWindowId()==window
+                && resumeLabel.getWindowId()==window && resumeLabel.refresh() && resumeButton.refresh()
+                && Rules.target(resumeLabel.getPackageName()) && Rules.target(resumeButton.getPackageName())
+                && resumeLabel.isEnabled() && resumeLabel.isVisibleToUser()
+                && Rules.resumeLabelled(resumeLabel.getText(),resumeLabel.getContentDescription())
+                && resumeButton.isVisibleToUser() && resumeButton.isClickable() && resumeButton.isEnabled()
+                && resumeButton.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
     }
 
     private void inspect() {
@@ -123,12 +150,35 @@ public final class DetectorService extends AccessibilityService {
         try {
             AccessibilityNodeInfo root=currentWindow();
             if (root==null) { reset(); return; }
-            if (!audio.isMusicActive()) { reset(); schedule(500); return; }
             int id=root.getWindowId();
             if (id!=previousWindow) { reset(); previousWindow=id; }
             schedule(280);
             Controls controls=new Controls();
             controls.inspect(root,0);
+            if (controls.resumeButton==null || audio.isMusicActive()) {
+                resumeWindow=-1;
+                resumeAttempts=0;
+            } else {
+                volume.update(false);
+                if (resumeWindow!=id) { resumeWindow=id; resumeAttempts=0; }
+                if (resumeAttempts<3 && (resumeAttempts==0 || lastScan-lastResume>=1400)) {
+                    AccessibilityNodeInfo current=currentWindow();
+                    if (current!=null && current.getWindowId()==id && controls.clickResume(id)) {
+                        resumeAttempts++;
+                        lastResume=lastScan;
+                        confirmation.cancel();
+                        return;
+                    }
+                }
+            }
+            if (!audio.isMusicActive()) {
+                volume.update(false);
+                confirmation.cancel();
+                rules.missing(lastScan);
+                return;
+            }
+            resumeWindow=-1;
+            resumeAttempts=0;
             boolean button=controls.button!=null;
             boolean ad=controls.ad || button;
             volume.update(ad && prefs.getBoolean(MediaVolume.OPT_IN,false));

@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 final class Rules {
     private static final Pattern SKIP = Pattern.compile(
         "^(?:(?:saltar|omitir)(?: (?:(?:el |los )?anuncios?|publicidad))?|skip(?: (?:the )?(?:ads?|advertisements?))?)(?:,? (?:bot[oó]n|button))?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RESUME = Pattern.compile("^(?:reproducir ahora|play now)$",Pattern.CASE_INSENSITIVE);
     private static final Pattern AD_TIMER = Pattern.compile(
         "(?iu)^(?:(?:anuncios?|publicidad|patrocinado|ads?|advertisement|sponsored)\\s*[·:|•-]?\\s*"+
         "(?:\\d+\\s+(?:de|of)\\s+\\d+|\\d{1,2}:\\d{2}|\\d+\\s*(?:s|sec|seg))"+
@@ -33,6 +34,17 @@ final class Rules {
         String text = Normalizer.normalize(value, Normalizer.Form.NFKC)
             .replaceAll("[\\u200B-\\u200F\\uFEFF]", "").trim().replaceAll("\\s+", " ");
         return SKIP.matcher(text).matches();
+    }
+
+    static boolean resumeMatches(CharSequence value) {
+        if (value==null || value.length()>70) return false;
+        String text=Normalizer.normalize(value,Normalizer.Form.NFKC)
+            .replaceAll("[\\u200B-\\u200F\\uFEFF]","").trim().replaceAll("\\s+"," ");
+        return RESUME.matcher(text).matches();
+    }
+
+    static boolean resumeLabelled(CharSequence text,CharSequence description) {
+        return text==null || text.toString().trim().isEmpty() ? resumeMatches(description) : resumeMatches(text);
     }
 
     enum Capture { NONE, PROJECTION, DISPLAY, WINDOW }

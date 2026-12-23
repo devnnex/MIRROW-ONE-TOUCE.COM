@@ -14,6 +14,6 @@ export function scan() {
   }
   const process=window[key];
   if (document.visibilityState!=="visible") { process.release(); return idle; }
-  const {playing,button}=inspectPlayer();
-  return {skipped:process(playing,button),reduced:process.reduced()};
+  const {playing,button,resume}=inspectPlayer();
+  return {skipped:process(playing,button,false,resume),reduced:process.reduced()};
 }

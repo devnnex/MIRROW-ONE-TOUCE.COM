@@ -71,7 +71,8 @@ async function read(current) {
         current.last = button.token;
         status.textContent = "Botón de salto detectado en pantalla.";
       }
-    } else status.textContent = meta.playing ? "Buscando «Saltar» o «Skip» en la pestaña…" : "Esperando la reproducción…";
+    } else status.textContent = meta.resume ? "Reanudando la reproducción detenida…" :
+      meta.playing ? "Buscando «Saltar» o «Skip» en la pestaña…" : "Esperando la reproducción…";
     current.timer = setTimeout(() => read(current), 275);
   } catch {
     if (current !== session) return;

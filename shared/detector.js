@@ -5,6 +5,12 @@ export function isSkipLabel(value) {
   return /^(?:(?:saltar|omitir)(?: (?:(?:el |los )?anuncios?|publicidad))?|skip(?: (?:the )?(?:ads?|advertisements?))?)(?:,? (?:bot[oó]n|button))?$/iu.test(clean);
 }
 
+export function isResumeLabel(value) {
+  const clean=String(value || "").normalize("NFKC").replace(/[\u200B-\u200F\uFEFF]/g, "")
+    .replace(/\s+/g, " ").trim();
+  return /^(?:reproducir ahora|play now)$/iu.test(clean);
+}
+
 export function oncePerAppearance(gap = 350) {
   let clicked = false;
   let missingAt;
@@ -49,17 +55,17 @@ function hitPoint(node) {
 
 export function isVisible(node) { return !!hitPoint(node); }
 
-function control(el,named) {
+function control(el,named,matcher=isSkipLabel) {
   if (!el || el.closest("a[href],[contenteditable=true]")) return;
   const aria=el.getAttribute("aria-label");
-  if (!named && !isSkipLabel(aria) && !isSkipLabel(el.textContent)) return;
+  if (!named && !matcher(aria) && !matcher(el.textContent)) return;
   const hit=hitPoint(el);
   if (!hit) return;
   const text=el.innerText?.trim() || "";
   // Una cuenta atrás visible prevalece incluso si aria-label ya dice «Saltar».
   const label=text || aria || el.title;
   const caption=el.querySelector(labels);
-  const matched=isSkipLabel(label) || (named && !/\d/.test(text) && isSkipLabel(caption?.innerText));
+  const matched=matcher(label) || (named && !/\d/.test(text) && matcher(caption?.innerText));
   if (!matched && (!named || label)) return;
   const ready=!el.closest(":disabled,[aria-disabled=true],[disabled]") &&
     getComputedStyle(el).pointerEvents!=="none";
@@ -84,18 +90,36 @@ export function findSkip(root,onlyKnown=false) {
   return fallback;
 }
 
-function playback() {
+export function findResume(root) {
+  for (const el of root.querySelectorAll(interactive)) {
+    const found=control(el,false,isResumeLabel);
+    if (found?.matched && found.ready) return found;
+  }
+}
+
+function resumeInPlayer(root) {
+  const found=findResume(root);
+  if (found?.matched && found.ready) return found;
+  const shell=root.parentElement?.closest("ytd-player,ytm-player,#player,#player-container,#player-container-inner");
+  const overlay=shell && findResume(shell);
+  return overlay?.matched && overlay.ready ? overlay : undefined;
+}
+
+function playerVideo(onlyPlaying) {
   let best;
   for (const video of document.querySelectorAll("video")) {
-    if (video.paused || video.ended || video.readyState<2) continue;
+    if (video.readyState<2 || onlyPlaying && (video.paused || video.ended)) continue;
     const root=video.closest(roots);
     if (!root) continue;
     const area=video.clientWidth*video.clientHeight;
-    const score=area+(root.matches(".ad-showing,.ad-interrupting") ? 1e9 : 0);
+    const score=area+(!video.paused && !video.ended ? 1e9 : 0)+
+      (root.matches(".ad-showing,.ad-interrupting") ? 5e8 : 0);
     if (!best || score>best.score) best={video,root,score};
   }
   return best;
 }
+
+function playback() { return playerVideo(true); }
 
 function buttonInPlayer(root) {
   const found=findSkip(root);
@@ -176,12 +200,23 @@ export function createAdVolume() {
 export function createScanner() {
   const fire=oncePerAppearance(280);
   const volume=createAdVolume();
-  let pending;
-  function scan(playing,button,proof=false) {
+  let pending,resumeAttempt;
+  function scan(playing,button,proof=false,resume=null) {
     const now=performance.now();
     let confirmed=false;
     if (pending && (now-pending.at>1800 || location.href!==pending.url)) pending=null;
-    if (!playing) { volume.update(null); return false; }
+    if (!playing) {
+      volume.update(null);
+      if (!resume?.matched || !resume.ready) { resumeAttempt=undefined; return false; }
+      if (resumeAttempt?.el!==resume.el) resumeAttempt={el:resume.el,at:-Infinity,tries:0};
+      if (resumeAttempt.tries<3 && now-resumeAttempt.at>=1400) {
+        resumeAttempt.at=now;
+        resumeAttempt.tries++;
+        press(resume);
+      }
+      return false;
+    }
+    resumeAttempt=undefined;
     const {video,root}=playing;
     const ad=adPlaying(root);
     volume.update(ad || button?.matched || proof ? video : null);
@@ -201,14 +236,16 @@ export function createScanner() {
     }
     return confirmed;
   }
-  scan.release=()=>{ pending=null; volume.update(null); };
+  scan.release=()=>{ pending=null; resumeAttempt=undefined; volume.update(null); };
   scan.reduced=()=>volume.reduced;
   return scan;
 }
 
 export function inspectPlayer() {
   const playing=playback();
-  return {playing,button:playing && buttonInPlayer(playing.root)};
+  if (playing) return {playing,button:buttonInPlayer(playing.root),resume:null};
+  const waiting=playerVideo(false);
+  return {playing:null,button:null,resume:waiting && resumeInPlayer(waiting.root)};
 }
 
 export function watchPlayer({active,report,onClick}) {
@@ -222,7 +259,7 @@ export function watchPlayer({active,report,onClick}) {
     clearTimeout(timer);
     timer=undefined;
     if (stopped || !active()) { process.release(); return; }
-    const {playing,button}=inspectPlayer();
+    const {playing,button,resume}=inspectPlayer();
     const root=playing?.root;
     const scope=root?.parentElement?.closest("ytd-player,ytm-player,#player,#player-container") || root;
     if (observed!==scope) {
@@ -240,8 +277,8 @@ export function watchPlayer({active,report,onClick}) {
     if (button?.ready && !button.matched) {
       const r=candidate.getBoundingClientRect();
       report({token,rect:[r.x/innerWidth,r.y/innerHeight,r.width/innerWidth,r.height/innerHeight]},true);
-    } else report(null,!!playing);
-    if (process(playing,button,!!proof && proof===token)) onClick();
+    } else report(null,!!playing,!!resume?.matched);
+    if (process(playing,button,!!proof && proof===token,resume)) onClick();
   }
   const events=["playing","pause","ended","visibilitychange","yt-navigate-finish","fullscreenchange","loadeddata","emptied"];
   events.forEach(event=>document.addEventListener(event,queue,true));

@@ -35,11 +35,12 @@ function youtube() {
   const tab = crypto.randomUUID();
   let until = 0, watch, current, visual, lastHandle, generation = 0;
   const active = () => until > Date.now() && (mobile || Boolean(chrome.runtime?.id));
-  let playingNow=false;
-  function report(button, playing) {
+  let playingNow=false,resumeNow=false;
+  function report(button, playing, resume=false) {
     playingNow=playing;
+    resumeNow=resume;
     if (mobile || !navigator.mediaDevices?.setCaptureHandleConfig) return;
-    const handle = JSON.stringify({ mirrow: 1, tab, playing, button });
+    const handle = JSON.stringify({ mirrow: 1, tab, playing, resume, button });
     if (handle === lastHandle) return;
     lastHandle = handle;
     try {
@@ -77,7 +78,7 @@ function youtube() {
   } else {
     chrome.runtime.onMessage.addListener((message,sender,reply)=>{
       if (sender.id===chrome.runtime.id && message?.action==="mirrow-status") {
-        reply({playing:active() && playingNow,active:active(),reduced:active() && !!watch?.reduced()});
+        reply({playing:active() && playingNow,resume:active() && resumeNow,active:active(),reduced:active() && !!watch?.reduced()});
       }
     });
     chrome.storage.onChanged.addListener((changes, area) => {

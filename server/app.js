@@ -67,16 +67,6 @@ export function createApp(env = process.env, request = fetch) {
   // En el flujo web de compra se conserva el canje desde la app.
   // El canje requiere el secreto generado en ese teléfono y un código de un solo uso.
   const bearer = req => /^Bearer ([\w-]{43})$/.exec(req.get("Authorization"))?.[1];
-  app.post("/api/ios/login", accountLimit, async (req,res) => {
-    if (!req.is("application/json")) throw new Problem(415, "Formato de acceso inválido.");
-    const {token}=await db.authenticate("login", req.body ?? {}, "ios");
-    res.json({token,...db.iosStatus(token)});
-  });
-  app.get("/api/ios/status", limit(120,5), (req,res) => res.json(db.iosStatus(bearer(req))));
-  app.post("/api/ios/logout", limit(15,5), (req,res) => {
-    db.logoutIos(bearer(req));
-    res.json({ok:true});
-  });
   app.post("/api/android/exchange", limit(20,5), (req,res) => {
     const token = db.exchangeAndroid(req.body?.code, req.body?.verifier);
     res.json({token, ...db.androidStatus(token)});

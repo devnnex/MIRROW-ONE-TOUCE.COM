@@ -1,5 +1,5 @@
 <resources>
-    <string name="detector_description">Cuando actives Mirrow, leerá los controles de YouTube y YouTube Music para detectar anuncios y pulsar «Saltar» o «Skip». Ajusta temporalmente el volumen multimedia del teléfono. No toma capturas. Puedes pausarlo en Mirrow.</string>
+    <string name="detector_description">Cuando actives Mirrow, leerá controles visibles de YouTube y YouTube Music para pulsar «Saltar», «Skip» o «Reproducir ahora». Ajusta temporalmente el volumen multimedia durante anuncios. No toma capturas. Puedes pausarlo en Mirrow.</string>
     <string name="brand">Mirrow</string>
     <string name="status_dot">●\u00a0\u00a0%1$s</string>
     <string name="confirmed">Saltos confirmados</string>

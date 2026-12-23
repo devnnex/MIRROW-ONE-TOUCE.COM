@@ -69,14 +69,12 @@ test("La guía de la portada acompaña la activación del APK", () => {
   assert.doesNotMatch(js, /Configurar accesibilidad|Continuar con correo|Usar la app externa|lectura visual es opcional/);
 });
 
-test("La guía de iPhone usa el reproductor de Mirrow con Expo Go", () => {
-  assert.match(ui,/dentro de Mirrow/);
-  assert.match(ui,/Expo Go/);
-  assert.match(ui,/botones físicos del iPhone/);
-  assert.match(ui,/no permite cambiar el nivel del reproductor/);
-  assert.match(ui,/misma cuenta gratuita de Expo/);
-  assert.match(js,/apps\.apple\.com\/co\/app\/expo-go\/id982107779/);
-  assert.doesNotMatch(ui,/En iPhone.*Safari.*Userscripts/);
+test("La guía permite usar la web y el script de Safari junto con la PWA", () => {
+  assert.match(ui,/Safari/);
+  assert.match(ui,/Userscripts/);
+  assert.match(ui,/PWA.*cuenta y membresía/);
+  assert.match(ui,/misma app Safari/);
+  assert.doesNotMatch(ui,/Expo Go|Iniciar Mirrow en iPhone\.cmd/);
 });
 
 test("Los recursos y los enlaces internos funcionan en una subcarpeta", async () => {

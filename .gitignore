@@ -1,8 +1,4 @@
 node_modules/
-iphone/.expo/
-iphone/generated/
-iphone/ios/
-iphone/android/
 dist/
 .env
 .env.*
@@ -23,6 +19,8 @@ android/**/build/
 android/local.properties
 android/activation.properties
 android/.idea/
+iphone/node_modules/
+iphone/generated/
 *.apk
 *.apk.json
 *.jks

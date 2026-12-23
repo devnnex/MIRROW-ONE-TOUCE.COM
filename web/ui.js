@@ -65,28 +65,26 @@ const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfor
 export const device = apple ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : "pc";
 
 const androidGuide = `
-  <p>En Android 9 o posterior, el botón activa los saltos y baja el volumen del anuncio. Al salir del anuncio, recupera tu volumen si no lo cambiaste.</p>
+  <p>En Android 9 o posterior, el botón activa los saltos, reduce el volumen del anuncio y pulsa «Reproducir ahora» o «Play now» si YouTube deja detenido el video.</p>
   <ol>
     <li>Descarga la app. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b> o <b>Actualizar</b>.</li>
     <li>Abre Mirrow e inicia sesión con el correo de tu compra. Si ya estás conectado, verás tu plan Plus.</li>
-    <li>Toca <b>Activar Mirrow</b>. Elige <b>Solo en Mirrow</b> para el reproductor incorporado o activa Accesibilidad si también quieres controlar la app de YouTube. Después del primer permiso, el botón no volverá a Ajustes.</li>
+    <li>Toca <b>Activar Mirrow</b>. Elige <b>Solo en Mirrow</b> para el reproductor incorporado o activa Accesibilidad si también quieres controlar la app de YouTube. Después del primer permiso, el botón no volverá a Ajustes. Los intentos de reanudación no cuentan como saltos.</li>
   </ol>
   <p>¿Aún no tienes Plus? Toca <b>Crear cuenta o elegir un plan</b>. Completa el pago de prueba en el navegador y elige <b>Continuar en la app</b>.</p>
   <details><summary>¿Qué permisos necesita Mirrow?</summary>
-    <p>«Solo en Mirrow» funciona con acceso a Internet. Para la app independiente de YouTube, Android solicita Accesibilidad una sola vez. Mirrow busca botones solo en YouTube y YouTube Music; no toma capturas.</p>
+    <p>«Solo en Mirrow» funciona con acceso a Internet. Para la app independiente de YouTube, Android solicita Accesibilidad una sola vez. Mirrow pulsa saltos y «Reproducir ahora» solo en YouTube y YouTube Music; no toma capturas.</p>
     <p>El volumen externo es el nivel multimedia del teléfono. Los pagos se realizan en el navegador con Wompi y Mirrow no solicita datos de tarjeta. Play Protect puede mostrar un aviso de Accesibilidad al instalar fuera de una tienda.</p>
   </details>`;
 
 const iphoneGuide = `
-  <p>La beta para iPhone reproduce YouTube dentro de Mirrow y activa «Saltar» y «Skip» con el botón principal.</p>
+  <p>En iPhone puedes usar Mirrow desde Safari y añadirlo a la pantalla de inicio como PWA para abrir tu cuenta y plan.</p>
   <ol>
-    <li>Instala <b>Expo Go</b> gratis desde App Store. Requiere iOS 16.4 o posterior.</li>
-    <li>En tu computadora, abre el proyecto Mirrow y ejecuta <b>Iniciar Mirrow en iPhone.cmd</b>. El iPhone y la computadora deben estar en la misma red Wi-Fi.</li>
-    <li>Inicia sesión con la misma cuenta gratuita de Expo en Windows y en Expo Go. Conecta ambos equipos a la misma red Wi-Fi y escanea el código QR.</li>
-    <li>En Mirrow, inicia sesión con el correo de tu cuenta Plus. El botón activa los saltos dentro del reproductor.</li>
+    <li>Abre Mirrow en Safari, inicia sesión con tu cuenta Plus y conecta el complemento desde <b>Conectar Mirrow</b>.</li>
+    <li>Instala <b>Userscripts</b> desde App Store, permite su uso en Mirrow y YouTube y añade el script de Mirrow desde esta guía.</li>
+    <li>Abre YouTube web en la misma app Safari y activa el detector desde el panel de Mirrow.</li>
   </ol>
-  <p>Los saltos funcionan en el video de Mirrow. iOS no permite cambiar el nivel del reproductor desde JavaScript. Ajusta el audio con los botones físicos del iPhone.</p>
-  <p>La beta no necesita una membresía de pago de Apple. Requiere iniciar el servidor desde la computadora para usar el código QR.</p>`;
+  <p>La PWA instalada es para tu cuenta y membresía. Para detectar «Saltar» o reanudar con «Reproducir ahora», YouTube debe abrirse en Safari con Userscripts activo; una PWA aislada no puede modificar otra página o app. iOS tampoco permite ajustar automáticamente el volumen del video.</p>`;
 
 async function nativeAndroid() {
   modal("YouTube en Android", `<p>Consultando la activación…</p>`);
@@ -142,9 +140,9 @@ function installationGuide(platform) {
   } else if (platform==="iphone") {
     const button=document.createElement("a");
     button.className="btn primary";
-    button.href="https://apps.apple.com/co/app/expo-go/id982107779";
+    button.href="https://apps.apple.com/app/id1463298887";
     button.target="_blank"; button.rel="noopener";
-    button.textContent="Descargar Expo Go gratis";
+    button.textContent="Instalar Userscripts";
     $("#modal-content").append(button);
   } else {
     const button = document.createElement("a");
@@ -157,7 +155,6 @@ function installationGuide(platform) {
 
 function setupApp(platform, browserOnly) {
   if (platform === "android" && !browserOnly) return nativeAndroid();
-  if (platform==="iphone") return installationGuide(platform);
   const pc = platform === "pc";
   const ios = platform === "iphone";
   const manager = ios ? '<a target="_blank" rel="noopener" href="https://apps.apple.com/app/id1463298887">Userscripts</a>' :
@@ -207,16 +204,16 @@ export function navigation() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") toggle(false); });
   document.querySelectorAll("[data-device]").forEach(b => b.onclick = () => setup(b.dataset.device));
   $("#privacy-btn").onclick = () => modal("Privacidad", import.meta.env.PAGES ?
-    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>El servidor de Mirrow gestiona tu correo, tu sesión y el estado del plan. Wompi procesa el pago de prueba.</p><p>El reproductor de Android puede usar Accesibilidad para leer solo los botones de YouTube y YouTube Music. No hace capturas ni gestos. El reproductor integrado de Android y la beta de iPhone no solicitan permiso de pantalla. YouTube recibe las búsquedas y reproducciones del video que elijas. En iPhone el volumen se ajusta con los botones físicos.</p>" : `
+    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>El servidor de Mirrow gestiona tu correo, tu sesión y el estado del plan. Wompi procesa el pago de prueba.</p><p>En Android, el reproductor integrado y el control externo de YouTube no toman capturas ni realizan gestos. La PWA funciona como panel de cuenta y membresía. En iPhone, el detector requiere YouTube web abierto en Safari con Userscripts; la PWA aislada no controla otra app ni otra página.</p>" : `
     <p>La detección y la lectura opcional de pantalla se procesan en tu navegador o en el complemento Android. Mirrow no sube ni almacena capturas o títulos de videos.</p>
     <p>El complemento conserva en tu dispositivo la activación, el número de saltos y la hora del último clic.</p>
     <p>Si creas una cuenta, el servidor guarda tu correo, la contraseña protegida con scrypt y las referencias y estados de tus pagos. Una cookie de sesión permite reconocerte durante 30 días.</p>
     <p>Wompi recibe los datos del medio de pago en su propio sitio. Mirrow no solicita datos de tarjeta.</p>`);
   $("#faq-btn").onclick = () => modal("Preguntas frecuentes", `
-    <h3>¿Qué puede saltar?</h3><p>Mirrow reconoce «Saltar», «Omitir» y «Skip» en los controles del reproductor. Si el anuncio no permite saltarlo, espera a que termine.</p>
+    <h3>¿Qué puede saltar?</h3><p>Mirrow reconoce «Saltar», «Omitir» y «Skip». Si YouTube detiene el video y muestra «Reproducir ahora» o «Play now», intenta reanudarlo sin incrementar los saltos confirmados. Los anuncios que no permiten saltar deben terminar.</p>
     <h3>¿Qué pasa con el volumen?</h3><p>En los reproductores compatibles, Mirrow deja el volumen del anuncio al 20 % del nivel anterior. Si lo cambias, conserva tu ajuste. Algunos navegadores móviles solo permiten cambiarlo con los botones del dispositivo.</p>
     <h3>¿Debo compartir pantalla?</h3><p>El reproductor de Mirrow en Android detecta el botón directamente, sin permisos de pantalla. En Chrome o Edge de escritorio puedes añadir lectura visual al compartir la pestaña.</p>
-    <h3>¿Funciona con la app de YouTube?</h3><p>En Android, concede Accesibilidad una vez para controlarla. El reproductor integrado también funciona sin ese permiso. En iPhone los saltos trabajan en el reproductor de Mirrow. El audio de iPhone se ajusta con los botones del dispositivo.</p>
+    <h3>¿Funciona con la app de YouTube?</h3><p>En Android, concede Accesibilidad una vez para controlarla. El reproductor integrado también funciona sin ese permiso. En iPhone abre YouTube web en Safari con Userscripts activo. La PWA instalada gestiona tu cuenta; no controla la app de YouTube ni otras pestañas.</p>
     ${import.meta.env.PAGES ?
       "<h3>¿Cómo pruebo la demo?</h3><p>Pulsa Probar demo y observa cómo desaparece el botón Saltar. La simulación funciona sin instalar nada.</p>" :
       "<h3>¿Cómo renuevo?</h3><p>Vuelve a elegir un plan con la misma cuenta. El tiempo nuevo se suma al que te quede. No hay cargos automáticos.</p>"}

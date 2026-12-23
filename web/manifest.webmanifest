@@ -2,7 +2,7 @@
   "id": "/app",
   "name": "Mirrow",
   "short_name": "Mirrow",
-  "description": "Panel del detector de saltos para YouTube web.",
+  "description": "Panel de Mirrow para saltar anuncios y reanudar videos de YouTube web.",
   "lang": "es-CO",
   "start_url": "/app",
   "scope": "/",

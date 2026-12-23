@@ -31,8 +31,7 @@ export function store(path, origin, environment) {
       challenge TEXT NOT NULL, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS android_sessions(
       hash TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES accounts(id), environment TEXT NOT NULL, expires INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS ios_sessions(
-      hash TEXT PRIMARY KEY, owner INTEGER NOT NULL REFERENCES accounts(id), environment TEXT NOT NULL, expires INTEGER NOT NULL);
+    DROP TABLE IF EXISTS ios_sessions;
   `);
   let key = sql.prepare("SELECT * FROM signing WHERE id=1").get();
   if (!key) {
@@ -43,11 +42,10 @@ export function store(path, origin, environment) {
     key = sql.prepare("SELECT * FROM signing WHERE id=1").get();
   }
 
-  function phoneSession(owner,platform) {
-    const table=platform==="ios" ? "ios_sessions" : "android_sessions";
+  function androidSession(owner) {
     const token = random();
-    sql.prepare(`DELETE FROM ${table} WHERE expires<=?`).run(Date.now());
-    sql.prepare(`INSERT INTO ${table} VALUES (?,?,?,?)`).run(sha256(token),owner,environment,Date.now()+sessionAge*1000);
+    sql.prepare("DELETE FROM android_sessions WHERE expires<=?").run(Date.now());
+    sql.prepare("INSERT INTO android_sessions VALUES (?,?,?,?)").run(sha256(token),owner,environment,Date.now()+sessionAge*1000);
     return token;
   }
 
@@ -107,7 +105,7 @@ export function store(path, origin, environment) {
       } else if (!existing || !timingSafeEqual(hash, existing.hash)) {
         throw new Problem(401, "Revisa el correo y la contraseña.");
       }
-      if (platform === "android" || platform === "ios") return {token:phoneSession(owner,platform)};
+      if (platform === "android") return {token:androidSession(owner)};
       const token = random();
       sql.prepare("DELETE FROM sessions WHERE expires<=?").run(Date.now());
       sql.prepare("INSERT INTO sessions VALUES (?,?,?)").run(sha256(token), owner, Date.now() + sessionAge * 1000);
@@ -139,18 +137,7 @@ export function store(path, origin, environment) {
         .get(sha256(code),environment,challenge,Date.now());
       if (!row) throw new Problem(401, "Este enlace ya no es válido. Inicia sesión de nuevo.");
       if (!membership(row.owner).plus) throw new Problem(403, "El plan ya no está activo.");
-      return phoneSession(row.owner,"android");
-    },
-    iosStatus(token) {
-      const row=token && sql.prepare(`SELECT owner,email,expires FROM ios_sessions JOIN accounts ON owner=accounts.id
-        WHERE ios_sessions.hash=? AND environment=? AND expires>?`).get(sha256(token),environment,Date.now());
-      if (!row) throw new Problem(401,"Inicia sesión en Mirrow.");
-      const {plan,until,plus}=membership(row.owner);
-      // El cliente iOS valida en línea. Nunca se restaura una licencia desde el almacenamiento local.
-      return {email:row.email,plan,until,plus,environment,validUntil:Math.min(until,row.expires,Date.now()+300000)};
-    },
-    logoutIos(token) {
-      if (token) sql.prepare("DELETE FROM ios_sessions WHERE hash=?").run(sha256(token));
+      return androidSession(row.owner);
     },
     androidStatus(token) {
       const row = token && sql.prepare(`SELECT owner,email,expires FROM android_sessions JOIN accounts ON owner=accounts.id
