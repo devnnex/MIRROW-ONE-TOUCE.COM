@@ -64,6 +64,20 @@ export function bridge(action, extra = {}) {
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const device = apple ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : "pc";
 
+const androidGuide = `
+  <p>Necesitas Android 10 o posterior y una cuenta con Mirrow Plus.</p>
+  <ol>
+    <li>Descarga la app. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b> o <b>Actualizar</b>.</li>
+    <li>Toca <b>Activar Mirrow</b> e inicia sesión con tu correo. Si aún no tienes Plus, elige un plan y completa el pago de prueba.</li>
+    <li>Cuando veas <b>Miembro Plus</b>, toca <b>Continuar en la app</b>.</li>
+    <li>Revisa el aviso y habilita Mirrow en <b>Accesibilidad</b>. Se activará al recibir el permiso. Abre YouTube en español y reproduce un video.</li>
+  </ol>
+  <p>Después podrás pausar y reactivar Mirrow con un toque. Si no encuentras el permiso, toca <b>Ayuda para activar Mirrow</b> en la app.</p>
+  <details><summary>¿Para qué sirve la lectura visual?</summary>
+    <p>Ayuda si YouTube no identifica el botón «Saltar». En Android 10 puedes compartir la pantalla por sesión. En Android 11 a 13 el sistema entrega la pantalla completa y se analiza el área de YouTube. Desde Android 14 se solicita solo su ventana.</p>
+    <p>Es opcional. Las imágenes se procesan en el teléfono, sin guardarlas ni enviarlas. Si tu teléfono bloquea Accesibilidad, el detector no podrá activarse.</p>
+  </details>`;
+
 async function nativeAndroid() {
   modal("YouTube en Android", `<p>Consultando la activación…</p>`);
   const content = $("#modal-content").firstElementChild;
@@ -72,13 +86,7 @@ async function nativeAndroid() {
     if (!dialog.open || !content.isConnected) return;
     const active = me.plus && me.until > Date.now();
     modal("YouTube en Android", `
-      <p>La versión beta requiere Android 10 o posterior. Para usarla en la app de YouTube necesitas instalar Mirrow y conceder acceso en Accesibilidad.</p>
-      <ol>
-        <li>Descarga e instala el APK en tu teléfono.</li>
-        <li>Abre Mirrow y toca <b>Continuar con correo</b>. Inicia sesión con la cuenta de tu compra o crea una cuenta y elige tu plan.</li>
-        <li>Cuando veas tu plan Plus, toca <b>Continuar en la app</b>, configura Accesibilidad y activa el detector.</li>
-      </ol>
-      <p class="notice">Desde Android 14 puedes activar la lectura visual de la ventana de YouTube. Las imágenes se procesan en memoria.</p>
+      ${androidGuide}
       ${me.androidReady ? '<a class="btn dark" download="Mirrow-Android.apk" href="/mirrow-android.apk"><img src="/android.svg" alt="" width="27" height="16">Descargar APK beta</a>' : '<p>El APK todavía no está publicado en este servidor.</p>'}
       ${active ? '<p>Tu plan Plus está activo. Usa el mismo correo en la app.</p>' :
         me.email ? '<a class="btn primary" href="/#planes" id="choose-plan">Ver planes</a>' :
@@ -104,14 +112,7 @@ export function setup(platform = device, browserOnly = false) {
 
 function installationGuide(platform) {
   const guides = {
-    android: `<p>Necesitas Android 10 o posterior y una cuenta con un plan activo.</p>
-      <ol>
-        <li>Descarga la app en tu teléfono. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b>.</li>
-        <li>Abre Mirrow y toca <b>Continuar con correo</b>. Inicia sesión o crea una cuenta. Si aún no tienes un plan, elige uno y completa el pago de prueba.</li>
-        <li>Cuando veas <b>Miembro Plus</b>, toca <b>Continuar en la app</b>.</li>
-        <li>Toca <b>Configurar accesibilidad</b> y revisa el permiso para detectar y pulsar «Saltar» en YouTube. Si lo aceptas, vuelve a Mirrow y toca <b>Activar detector</b>.</li>
-      </ol>
-      <p class="notice">Si Android restringe la instalación o el permiso, el detector no estará disponible en ese dispositivo.</p>`,
+    android: androidGuide,
     iphone: `<p>En iPhone, Mirrow funciona con YouTube en Safari y la extensión Userscripts. No puede pulsar botones dentro de la app de YouTube.</p>
       <p>Inicia sesión en Safari y abre el panel para conectar el complemento.</p>`,
     pc: `<p>En el computador, Mirrow usa un complemento para Chrome o Edge. Se instala desde el panel de tu cuenta.</p>
@@ -195,8 +196,8 @@ export function navigation() {
     <p>Si creas una cuenta, el servidor guarda tu correo, la contraseña protegida con scrypt y las referencias y estados de tus pagos. Una cookie de sesión permite reconocerte durante 30 días.</p>
     <p>Wompi recibe los datos del medio de pago en su propio sitio. Mirrow no solicita datos de tarjeta.</p>`);
   $("#faq-btn").onclick = () => modal("Preguntas frecuentes", `
-    <h3>¿Qué puede saltar?</h3><p>Solo pulsa un botón visible y habilitado con la palabra «Saltar» en YouTube web en español. Los anuncios que no se pueden saltar continúan.</p>
-    <h3>¿Debo compartir pantalla?</h3><p>El complemento lee el botón directamente. En Chrome o Edge de escritorio puedes añadir una segunda lectura visual al compartir la pestaña.</p>
+    <h3>¿Qué puede saltar?</h3><p>Mirrow busca el botón «Saltar» en YouTube en español. Los anuncios que no se pueden saltar continúan.</p>
+    <h3>¿Debo compartir pantalla?</h3><p>La lectura de botones funciona sin compartir la pantalla. En Android necesitas habilitar Mirrow en Accesibilidad. La lectura visual es opcional. En Chrome o Edge de escritorio puedes añadirla al compartir la pestaña.</p>
     <h3>¿Funciona con la app de YouTube?</h3><p>En Android puedes usar el APK beta con Accesibilidad. En iPhone necesitas Safari con Userscripts. Mirrow es independiente de YouTube y Google.</p>
     ${import.meta.env.PAGES ?
       "<h3>¿Cómo pruebo la demo?</h3><p>Pulsa Probar demo y observa cómo desaparece el botón Saltar. La simulación funciona sin instalar nada.</p>" :

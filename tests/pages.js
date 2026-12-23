@@ -34,6 +34,16 @@ test("El enlace descarga directamente la beta firmada y conserva el nombre del A
   assert.equal(createHash("sha256").update(apk).digest("hex"), release.sha256);
 });
 
+test("La guía de la portada acompaña la activación del APK", () => {
+  assert.match(js, /Activar Mirrow/);
+  assert.match(js, /Continuar en la app/);
+  assert.match(js, /Accesibilidad/);
+  assert.match(js, /Android 10/);
+  assert.match(js, /Android 11 a 13/);
+  assert.match(js, /Android 14/);
+  assert.doesNotMatch(js, /Configurar accesibilidad|Continuar con correo/);
+});
+
 test("Los recursos y los enlaces internos funcionan en una subcarpeta", async () => {
   const base = new URL("https://example.org/MIRROW-ONE-TOUCE.COM/");
   const files = new Set(await readdir(output));

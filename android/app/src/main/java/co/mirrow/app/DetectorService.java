@@ -14,6 +14,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.view.Display;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.util.List;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.regex.Pattern;
@@ -32,17 +35,21 @@ public final class DetectorService extends AccessibilityService {
     private TextRecognizer recognizer;
     private long expires, lastRead, lastScan;
     private boolean busy;
-    private int visited;
+    private int visited, generation;
     private final Runnable scan = this::inspect;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (settings,key) -> {
         if (key == null || "license".equals(key) || "session".equals(key)) expires = License.until(this);
-        if ("enabled".equals(key) || "license".equals(key)) schedule(0);
+        if (!"count".equals(key)) {
+            generation++;
+            schedule(0);
+        }
     };
 
     @Override protected void onServiceConnected() {
         prefs = License.state(this);
         prefs.registerOnSharedPreferenceChangeListener(listener);
         expires = License.until(this);
+        Activation.finish(this);
         schedule(0);
     }
 
@@ -76,12 +83,13 @@ public final class DetectorService extends AccessibilityService {
         visited = 0;
         AccessibilityNodeInfo direct = search(root, null, 0);
         if (direct != null) {
+            if (busy) generation++;
             click(direct, root.getWindowId());
             return;
         }
-        if (Build.VERSION.SDK_INT >= 34 && prefs.getBoolean("visual", false)) {
-            if (!busy && lastScan - lastRead >= 900) capture(root);
-        } else rules.missing(lastScan);
+        Rules.Capture mode = mode();
+        if (mode == Rules.Capture.NONE) rules.missing(lastScan);
+        else if (!busy && lastScan - lastRead >= 900) capture(root, mode);
     }
 
     private static boolean blank(CharSequence s) { return s == null || s.toString().trim().isEmpty(); }
@@ -92,11 +100,11 @@ public final class DetectorService extends AccessibilityService {
         if (node == null || depth > 36 || ++visited > 550) return null;
         if (node.isVisibleToUser() && Rules.target(node.getPackageName())) {
             CharSequence text = node.getText(), description = node.getContentDescription();
-            boolean label = Rules.matches(text) || (blank(text) && Rules.matches(description));
+            boolean label = Rules.labelled(text, description);
             if (word == null && label) {
                 AccessibilityNodeInfo button = node;
                 for (int i=0; button != null && i<3; i++, button=button.getParent()) {
-                    if (!button.isVisibleToUser()) break;
+                    if (!button.isVisibleToUser() || !button.isEnabled() || !Rules.target(button.getPackageName())) break;
                     if (button.isClickable() && isButton(button, true)) return button;
                 }
             } else if (word != null && blank(text) && blank(description) &&
@@ -143,17 +151,82 @@ public final class DetectorService extends AccessibilityService {
         prefs.edit().putInt("count", prefs.getInt("count",0)+1).apply();
     }
 
-    private void tapPaintedButton(int id, Rect bounds, Rect word) {
+    private Rules.Capture mode() {
+        boolean session = ScreenSession.running();
+        boolean visual = Build.VERSION.SDK_INT == 29 ? session : prefs != null && prefs.getBoolean("visual",false);
+        return Rules.capture(Build.VERSION.SDK_INT,visual,session);
+    }
+
+    // getWindows() solo enumera las ventanas interactivas de la pantalla principal.
+    // Excluir las barras del sistema y descartar ventanas cubiertas o flotantes.
+    static boolean removeBar(Rect region, Rect bar, int maxThickness) {
+        if (bar.left <= region.left && bar.right >= region.right && bar.height() <= maxThickness) {
+            if (bar.top <= region.top) region.top = bar.bottom;
+            else if (bar.bottom >= region.bottom) region.bottom = bar.top;
+            else return false;
+        } else if (bar.top <= region.top && bar.bottom >= region.bottom && bar.width() <= maxThickness) {
+            if (bar.left <= region.left) region.left = bar.right;
+            else if (bar.right >= region.right) region.right = bar.left;
+            else return false;
+        } else return false;
+        return !region.isEmpty();
+    }
+
+    private Rect clearRegion(AccessibilityNodeInfo root) {
+        List<AccessibilityWindowInfo> windows = getWindows();
+        AccessibilityWindowInfo target = null;
+        for (AccessibilityWindowInfo window : windows) {
+            if (window.getId() == root.getWindowId()) target = window;
+        }
+        if (target == null || !target.isActive() || !target.isFocused() || target.isInPictureInPictureMode()
+                || target.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) return null;
+        Rect region = new Rect(), box = new Rect();
+        root.getBoundsInScreen(region);
+        target.getBoundsInScreen(box);
+        if (!region.intersect(box)) return null;
+        int thickness = Math.round(80 * getResources().getDisplayMetrics().density);
+        for (AccessibilityWindowInfo window : windows) {
+            if (window.getLayer() <= target.getLayer()) continue;
+            window.getBoundsInScreen(box);
+            if (!Rect.intersects(region,box)) continue;
+            if (window.getType() != AccessibilityWindowInfo.TYPE_SYSTEM || !removeBar(region,box,thickness)) return null;
+        }
+        return region;
+    }
+
+    private final class Frame {
+        final int id, version = generation;
+        final long started = SystemClock.elapsedRealtime();
+        final Rect area, window = new Rect();
+        final Rules.Capture kind;
+
+        Frame(AccessibilityNodeInfo root, Rect area, Rules.Capture kind) {
+            this.id = root.getWindowId();
+            this.area = area;
+            this.kind = kind;
+            root.getBoundsInScreen(window);
+        }
+
+        AccessibilityNodeInfo current() {
+            if (version != generation || kind != mode()) return null;
+            AccessibilityNodeInfo root = currentWindow();
+            if (root == null) return null;
+            Rect bounds = new Rect();
+            root.getBoundsInScreen(bounds);
+            boolean valid = Rules.frameValid(id,root.getWindowId(),SystemClock.elapsedRealtime()-started,
+                    window.equals(bounds),getSystemService(AudioManager.class).isMusicActive(),area.equals(clearRegion(root)));
+            return valid ? root : null;
+        }
+    }
+
+    private void tapPaintedButton(Frame frame, Rect word) {
         int x = word.centerX(), y = word.centerY();
         long now = SystemClock.elapsedRealtime();
-        // Evita comentarios y títulos. Se exigen dos lecturas en la misma
-        // posición durante un anuncio y se vuelve a verificar la ventana.
+        Rect bounds = frame.area;
         if (!bounds.contains(word) || x < bounds.centerX() ||
                 (bounds.height()>bounds.width() && y>bounds.centerY()) ||
-                now-lastRead>1100 || !rules.stableWord(id,x,y,now,Math.max(5,word.height()/2))) return;
-        AccessibilityNodeInfo root = currentWindow();
-        if (root==null || root.getWindowId()!=id || !prefs.getBoolean("visual",false) ||
-                !getSystemService(AudioManager.class).isMusicActive() || !rules.allowed(now)) return;
+                !rules.stableWord(frame.id,x,y,now,Math.max(5,word.height()/2)) ||
+                frame.current()==null || !rules.allowed(now)) return;
         Path path = new Path();
         path.moveTo(x,y);
         GestureDescription tap = new GestureDescription.Builder()
@@ -161,55 +234,72 @@ public final class DetectorService extends AccessibilityService {
         if (dispatchGesture(tap,null,null)) counted(now);
     }
 
-    @android.annotation.TargetApi(34)
-    private void capture(AccessibilityNodeInfo root) {
-        int id = root.getWindowId();
-        Rect bounds = new Rect();
-        root.getBoundsInScreen(bounds);
-        if (bounds.isEmpty()) return;
+    private void capture(AccessibilityNodeInfo root, Rules.Capture kind) {
+        Rect area = clearRegion(root);
+        if (area == null || area.isEmpty()) return;
+        Frame frame = new Frame(root,area,kind);
         busy = true;
-        lastRead = SystemClock.elapsedRealtime();
+        lastRead = frame.started;
         try {
-            takeScreenshotOfWindow(id, getMainExecutor(), new TakeScreenshotCallback() {
-                @Override public void onFailure(int errorCode) {
-                    // Una ventana protegida no se puede leer.
-                    busy = false;
-                    rules.missing(SystemClock.elapsedRealtime());
-                }
-                @Override public void onSuccess(ScreenshotResult result) {
-                    Bitmap image = null;
-                    boolean queued = false;
-                    try (HardwareBuffer buffer = result.getHardwareBuffer()) {
-                        if (!enabled() || !prefs.getBoolean("visual",false)) return;
-                        Bitmap pixels = Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
-                        if (pixels == null) return;
-                        try { image = pixels.copy(Bitmap.Config.ARGB_8888,false); }
-                        finally { pixels.recycle(); }
-                        if (image == null) return;
-                        if (recognizer == null) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
-                        recognize(image,id,bounds);
-                        queued = true;
-                        image = null; // Se libera al finalizar el OCR.
-                        return;
-                    } catch (RuntimeException ignored) {
-                        if (image != null) image.recycle();
-                    } finally {
-                        if (!queued) busy = false;
-                    }
-                }
-            });
-        } catch (RuntimeException denied) { busy = false; }
+            if (Build.VERSION.SDK_INT>=30) screenshot(frame);
+            else if (!ScreenSession.request(area,()->frame.current()!=null,bitmap->process(frame,bitmap))) busy=false;
+        } catch (RuntimeException denied) { busy=false; }
     }
 
-    private void recognize(Bitmap image, int id, Rect bounds) {
+    @androidx.annotation.RequiresApi(30)
+    private void screenshot(Frame frame) {
+        TakeScreenshotCallback resultHandler = new TakeScreenshotCallback() {
+            @Override public void onFailure(int errorCode) {
+                // Una captura denegada no significa que el botón haya desaparecido.
+                busy = false;
+            }
+            @Override public void onSuccess(ScreenshotResult result) {
+                Bitmap image = null;
+                try (HardwareBuffer buffer = result.getHardwareBuffer()) {
+                    if (frame.current() != null) {
+                        Bitmap pixels = Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
+                        if (pixels != null) {
+                            try {
+                                Rect crop = new Rect(frame.area);
+                                if (frame.kind == Rules.Capture.WINDOW) {
+                                    crop.offset(-frame.window.left,-frame.window.top);
+                                    if (pixels.getWidth()!=frame.window.width() || pixels.getHeight()!=frame.window.height()) return;
+                                }
+                                if (!new Rect(0,0,pixels.getWidth(),pixels.getHeight()).contains(crop)) return;
+                                Bitmap region = Bitmap.createBitmap(pixels,crop.left,crop.top,crop.width(),crop.height());
+                                try { image = region.copy(Bitmap.Config.ARGB_8888,false); }
+                                finally { if (region!=pixels) region.recycle(); }
+                            } finally { pixels.recycle(); }
+                        }
+                    }
+                } catch (RuntimeException unavailable) {
+                    // La detección de botones sigue activa si falla el controlador gráfico.
+                } finally { process(frame,image); }
+            }
+        };
+        if (Build.VERSION.SDK_INT >= 34) takeScreenshotOfWindow(frame.id,getMainExecutor(),resultHandler);
+        else takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),resultHandler);
+    }
+
+    private void process(Frame frame, Bitmap image) {
+        if (image == null) { busy=false; return; }
+        try {
+            if (frame.current() != null) {
+                if (recognizer == null) recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                recognize(image,frame);
+                return;
+            }
+        } catch (RuntimeException unavailable) { /* Mantener la lectura de botones. */ }
+        image.recycle();
+        busy=false;
+    }
+
+    private void recognize(Bitmap image, Frame frame) {
+        Rect bounds=frame.area;
         recognizer.process(InputImage.fromBitmap(image,0)).addOnCompleteListener(getMainExecutor(),task -> {
             try {
-                AccessibilityNodeInfo root = currentWindow();
-                if (root == null || root.getWindowId() != id || !prefs.getBoolean("visual",false)
-                    || !task.isSuccessful() || SystemClock.elapsedRealtime() - lastRead > 2500) return;
-                Rect activeBounds = new Rect();
-                root.getBoundsInScreen(activeBounds);
-                if (!bounds.equals(activeBounds)) return;
+                AccessibilityNodeInfo root = frame.current();
+                if (root == null || !task.isSuccessful()) return;
                 for (Text.TextBlock block : task.getResult().getTextBlocks()) {
                     for (Text.Line line : block.getLines()) {
                         Rect r = line.getBoundingBox();
@@ -220,9 +310,9 @@ public final class DetectorService extends AccessibilityService {
                                 bounds.left + Math.round(r.right*sx),bounds.top + Math.round(r.bottom*sy));
                         visited = 0;
                         AccessibilityNodeInfo control = search(root, word, 0);
-                        if (control != null) { click(control,id); return; }
+                        if (control != null) { if (frame.current()!=null) click(control,frame.id); return; }
                         if (AD.matcher(task.getResult().getText()).find()) {
-                            tapPaintedButton(id,bounds,word);
+                            tapPaintedButton(frame,word);
                             return;
                         }
                     }
@@ -232,12 +322,20 @@ public final class DetectorService extends AccessibilityService {
         });
     }
 
-    @Override public void onInterrupt() { main.removeCallbacks(scan); }
-    @Override public void onDestroy() {
-        main.removeCallbacks(scan);
+    @Override public void onInterrupt() { generation++; main.removeCallbacks(scan); }
+    @Override public boolean onUnbind(android.content.Intent intent) {
+        disconnect();
+        return super.onUnbind(intent);
+    }
+    private void disconnect() {
+        onInterrupt();
+        ScreenSession.stop(this);
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(listener);
         prefs = null;
-        if (recognizer != null) recognizer.close();
+        if (recognizer != null) { recognizer.close(); recognizer=null; }
+    }
+    @Override public void onDestroy() {
+        disconnect();
         super.onDestroy();
     }
 }

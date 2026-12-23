@@ -161,11 +161,12 @@ final class DeviceAccount {
                     .putString("email",response.getString("email"))
                     .putString("plan",response.optString("plan","")).putLong("until",response.getLong("until"));
                 if (plus) changes.putString("license",ticket);
-                else changes.remove("license").putBoolean("enabled",false);
+                else changes.remove("license").remove(Activation.PENDING).putBoolean("enabled",false);
                 main.post(()->{
                     if (check!=generation) return;
-                    changes.apply();
                     busy=false;
+                    if (code==null && !stored.equals(prefs.getString("session",null))) return;
+                    changes.apply();
                     notify.accept(code==null ? null : "Tu cuenta está conectada.");
                 });
             } catch (Exception error) {
@@ -173,7 +174,7 @@ final class DeviceAccount {
                     if (check!=generation) return;
                     busy=false;
                     if (error instanceof SignedOut) {
-                        if (code==null) clear();
+                        if (code==null && stored.equals(prefs.getString("session",null))) clear();
                         notify.accept("Tu sesión venció. Vuelve a ingresar con tu correo.");
                     } else notify.accept("No pudimos actualizar tu plan. Revisa tu conexión y vuelve a intentar.");
                 });
@@ -186,6 +187,7 @@ final class DeviceAccount {
         busy=false;
         prefs.edit().remove("session").remove("device").remove("email").remove("plan").remove("until")
             .remove("state").remove("deadline").remove("verifier").remove("license")
+            .remove(Activation.PENDING).remove(Activation.EXPLAINED).remove("auto_after_login")
             .putBoolean("enabled",false).putBoolean("visual",false).putInt("count",0).apply();
     }
 

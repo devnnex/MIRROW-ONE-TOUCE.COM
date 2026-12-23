@@ -1,11 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" android:maxSdkVersion="29"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
     <application
         android:label="Mirrow"
         android:theme="@style/MirrowTheme"
         android:icon="@drawable/mark"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_transfer"
         android:usesCleartextTraffic="false"
         android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
@@ -20,6 +22,11 @@
                 <data android:scheme="co.mirrow.app" android:host="cuenta" android:path="/volver"/>
             </intent-filter>
         </activity>
+        <!-- Solo existe en API 29. La autorización de servicio de API 34
+             no se solicita porque el componente está deshabilitado desde API 30. -->
+        <service android:name=".ScreenSession" android:exported="false"
+            android:enabled="@bool/allow_screen_session" tools:ignore="ForegroundServicePermission"
+            android:foregroundServiceType="mediaProjection" android:stopWithTask="true"/>
         <service
             android:name=".DetectorService"
             android:label="Mirrow"

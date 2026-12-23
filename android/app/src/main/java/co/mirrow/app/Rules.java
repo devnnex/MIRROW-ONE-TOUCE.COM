@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 final class Rules {
     private static final Pattern SKIP = Pattern.compile(
-        "^saltar(?: (?:(?:el |los )?anuncios?|publicidad))?$", Pattern.CASE_INSENSITIVE);
+        "^(?:saltar|omitir)(?: (?:(?:el |los )?anuncios?|publicidad))?(?:,? bot[oó]n)?$", Pattern.CASE_INSENSITIVE);
 
     static boolean target(CharSequence pkg) {
         return "com.google.android.youtube".contentEquals(String.valueOf(pkg)) ||
@@ -17,6 +17,24 @@ final class Rules {
         String text = Normalizer.normalize(value, Normalizer.Form.NFKC)
             .replaceAll("[\\u200B-\\u200F\\uFEFF]", "").trim().replaceAll("\\s+", " ");
         return SKIP.matcher(text).matches();
+    }
+
+    enum Capture { NONE, PROJECTION, DISPLAY, WINDOW }
+    static Capture capture(int sdk, boolean visual, boolean projectionReady) {
+        if (!visual) return Capture.NONE;
+        if (sdk>=34) return Capture.WINDOW;
+        if (sdk>=30) return Capture.DISPLAY;
+        return sdk==29 && projectionReady ? Capture.PROJECTION : Capture.NONE;
+    }
+
+    static boolean labelled(CharSequence text, CharSequence description) {
+        // Una cuenta atrás visible tiene prioridad sobre una etiqueta genérica.
+        return text==null || text.toString().trim().isEmpty() ? matches(description) : matches(text);
+    }
+
+    static boolean frameValid(int capturedWindow, int activeWindow, long age, boolean sameBounds,
+                              boolean playing, boolean unobscured) {
+        return capturedWindow==activeWindow && age>=0 && age<=1600 && sameBounds && playing && unobscured;
     }
 
     private boolean pressed;

@@ -1,8 +1,8 @@
 {
-  "tag": "android-v1.3.0-beta.1",
+  "tag": "android-v1.4.0-beta.1",
   "site": "https://mirrow-production.up.railway.app",
   "environment": "test",
   "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEMehGTTNM6U+JgqeX3uFL0GVKR28j70Qu5pocWgV9LVOM6jVaYB4coEmdtxpJYgx49XlMrPm0JHKKFhEt3tLV3Q==",
-  "bytes": 50469576,
-  "sha256": "056e918121903e206981d6ed2a0c5e02c6e19b6372e93a670b860ff29cfce24b"
+  "bytes": 50486016,
+  "sha256": "b2482ca7fe41fb4eb11da6ba920341afcd84586327f5b50e2ff0a556d19a406d"
 }

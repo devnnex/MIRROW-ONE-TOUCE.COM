@@ -1,5 +1,5 @@
 <resources>
-    <string name="service_description">Con tu permiso, Mirrow lee los controles visibles de YouTube y YouTube Music y pulsa Saltar una vez por aparición. En Android 14 o superior, si activas la lectura visual, analiza imágenes de la ventana de YouTube en memoria. No graba, guarda ni envía las imágenes. Puedes detenerlo desde Mirrow.</string>
+    <string name="service_description">Mirrow usa Accesibilidad para leer los controles de YouTube y YouTube Music y pulsar «Saltar» por ti. La lectura visual opcional analiza imágenes en el teléfono. Las imágenes no se guardan ni se envían. Puedes pausar Mirrow en cualquier momento.</string>
     <style name="MirrowTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#DD400E</item>
         <item name="android:windowBackground">#FCFBF8</item>

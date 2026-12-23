@@ -22,14 +22,26 @@ La dirección 127.0.0.1 apunta al dispositivo donde se abre. El teléfono no alc
 
 ## Android con la app nativa de YouTube
 
-1. Descarga e instala el APK. Abre Mirrow y pulsa **Continuar con correo**. Elige **Crear cuenta** o **Iniciar sesión** en el navegador. Si tu plan ya está activo, puedes continuar sin volver a pagar.
-2. Elige un plan y completa el pago de prueba en Wompi. Cuando veas **Miembro Plus** toca **Continuar en la app**. Si compraste el plan antes de instalar, entra con el mismo correo desde Mirrow.
-3. Lee el aviso en **Configurar accesibilidad**. Si decides conceder el permiso de Accesibilidad, activa el servicio Mirrow en los ajustes de Android. Regresa a Mirrow y pulsa **Activar detector**. Si el dispositivo o el administrador bloquea el permiso, la automatización nativa no está disponible.
-4. En Android 14 o superior, activa **Lectura visual local** para complementar la detección. Abre YouTube o YouTube Music en español y reproduce con la pantalla desbloqueada. Para desactivar, usa **Pausar detector** y, si lo deseas, revoca Accesibilidad en Ajustes.
+1. Descarga e instala el APK en un teléfono con Android 10 o posterior. Si ya tienes la beta firmada, elige **Actualizar**. Abre Mirrow y toca **Activar Mirrow**.
+2. Inicia sesión en el navegador con el correo de tu compra. Si aún no tienes Plus, crea tu cuenta, elige un plan y completa el pago de prueba en Wompi. Al ver **Miembro Plus**, toca **Continuar en la app**.
+3. Lee el aviso. Si decides habilitar Mirrow, selecciona su servicio en **Accesibilidad** y confirma el permiso de Android. Una solicitud reciente se completa automáticamente cuando el servicio se conecta. Si pasan cinco minutos, vuelve a tocar **Activar Mirrow**.
+4. Abre YouTube o YouTube Music en español y reproduce con la pantalla desbloqueada. Con un plan y permiso vigentes, usa **Pausar Mirrow** o **Activar Mirrow**. Puedes revocar Accesibilidad en Ajustes.
 
-La aplicación usa [AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) con los dos paquetes de YouTube indicados en el XML. Comprueba la ventana activa, el bloqueo del dispositivo y la señal de reproducción de Android. La señal de audio es global y puede no reflejar correctamente reproducciones silenciosas. La ruta directa usa controles accesibles y habilitados. En Android 14+ la opción visual analiza en memoria fotogramas de la ventana de YouTube mediante [ML Kit incluido en el APK](https://developers.google.com/ml-kit/vision/text-recognition/v2/android). Usa Internet para acceder a la cuenta y consultar el estado del plan. Si un control carece de etiqueta, intenta asociar la palabra a un botón visible. Cuando tampoco hay botón accesible, el toque por coordenadas exige dos detecciones estables en la zona derecha, contexto publicitario y revalidación de la ventana. Es posible que existan falsos positivos o que la protección de captura de algunos reproductores impida leer la imagen. No se usa una grabación continua ni se almacenan fotogramas.
+En Honor, Redmi o Xiaomi, consulta **Ayuda para activar Mirrow** en la app. Desde allí puedes abrir Accesibilidad o la información de la aplicación. Android y algunos fabricantes pueden restringir el permiso para APK externos. Lee [la guía de Google sobre ajustes restringidos](https://support.google.com/android/answer/12623953?hl=es) antes de decidir si confías en la aplicación. Si el administrador del dispositivo impide el acceso, el detector no podrá activarse.
 
-La beta pública usa una firma de lanzamiento. Si instalaste la anterior beta firmada, actualízala e inicia sesión. Una versión de depuración con otra firma debe desinstalarse antes de instalar esta versión. Quedan pendientes las pruebas en teléfonos físicos.
+La detección de botones funciona desde Android 10 y usa [AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) con los paquetes oficiales de YouTube y YouTube Music. Comprueba la ventana activa, el bloqueo y la señal de reproducción de Android. La señal de audio es global y puede no reflejar correctamente las reproducciones silenciosas. Usa Internet para consultar la cuenta y el plan.
+
+### Lectura visual opcional
+
+| Versión | Cuando falta la etiqueta del botón |
+| --- | --- |
+| Android 10 | Con Mirrow activo, toca **Añadir lectura visual** y autoriza [compartir pantalla](https://developer.android.com/media/grow/media-projection) por sesión. La notificación permite detenerla. Se cierra al apagar la pantalla o pausar Mirrow. |
+| Android 11 a 13 | Si eliges **Con lectura visual**, Android entrega una captura de la pantalla completa. Mirrow recorta la zona de YouTube antes del reconocimiento. |
+| Android 14 en adelante | Con lectura visual, Mirrow solicita una captura de la ventana de YouTube. |
+
+[ML Kit incluido en el APK](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) reconoce el texto en memoria. Las imágenes no se almacenan ni se transmiten. Si falta la etiqueta, Mirrow busca un botón en la posición del texto. Para el toque por coordenadas exige dos lecturas estables en la zona derecha, contexto publicitario y una nueva comprobación de la ventana. Puede haber falsos positivos. Las superposiciones, una ventana protegida o una interfaz diferente pueden impedir la lectura.
+
+Las pruebas de Robolectric cubren el arranque, la entrada al navegador y los permisos en los niveles de API 29 a 37. Sigue pendiente probar la detección sobre anuncios reales en teléfonos físicos. Si tu APK anterior era de depuración y tiene otra firma, Android pedirá quitar esa versión para instalar la beta firmada.
 
 ## Navegadores móviles
 
@@ -81,7 +93,7 @@ El script admite `CHROMIUM_PATH`, `FIREFOX_PATH` y `WEBKIT_PATH` para usar ejecu
 
 ### Compilar Android
 
-Se usan JDK 17, Gradle 8.11.1, Android SDK 35 y Build Tools 35.0.0. Con la web compilada, usa la URL HTTPS de la instalación que emitirá las sesiones de Android. La app no admite acceso HTTP.
+Se usan JDK 21 (para las pruebas hasta Android 17), Gradle 8.11.1, Android SDK 35 y Build Tools 35.0.0. Con la web compilada, usa la URL HTTPS de la instalación que emitirá las sesiones de Android. La app no admite acceso HTTP.
 
 ```sh
 node scripts/android-config.js https://mirrow-production.up.railway.app
