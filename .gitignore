@@ -22,3 +22,5 @@ android/.idea/
 *.apk.json
 *.jks
 *.keystore
+*.p12
+*.dpapi

@@ -73,7 +73,10 @@ public final class MainActivity extends Activity {
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             startActivityForResult(intent,42);
         });
-        top(text("En el panel web de Mirrow, entra en tu cuenta y descarga la activación de Android. Guarda el archivo en este teléfono y selecciónalo aquí.",14,GRAY,false),12);
+        top(text(BuildConfig.ENVIRONMENT.equals("prod") ?
+            "En el panel web de Mirrow, entra en tu cuenta y descarga la activación de Android. Guarda el archivo en este teléfono y selecciónalo aquí." :
+            "Esta beta requiere una activación de prueba. Si ya tienes tu archivo Mirrow-activacion.txt, guárdalo en el teléfono y selecciónalo aquí. No compartas tu archivo.",
+            14,GRAY,false),12);
     }
 
     private boolean connected() {
@@ -135,7 +138,7 @@ public final class MainActivity extends Activity {
         if (!on && prefs.getBoolean("enabled",false)) prefs.edit().putBoolean("enabled",false).apply();
         status.setText((on ? "Activo" : "En pausa") + "   ·   " + prefs.getInt("count",0) + " saltos");
         info.setText(on ? "Abre YouTube o YouTube Music. Mirrow pulsará «Saltar» una vez cuando aparezca el botón." :
-            !valid ? "Importa tu activación para comenzar." : !granted ? "Concede acceso a Mirrow en Accesibilidad." : "Todo listo para detectar «Saltar».");
+            !valid ? "Para empezar, ve a Mi plan y toca Importar activación." : !granted ? "Concede acceso a Mirrow en Accesibilidad." : "Todo listo para detectar «Saltar».");
         power.setText(on ? "Pausar detector" : "Activar detector");
         power.setEnabled(valid);
         power.setAlpha(valid ? 1f : .5f);
