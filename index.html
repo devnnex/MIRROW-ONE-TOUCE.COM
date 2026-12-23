@@ -29,7 +29,7 @@
     <button id="install" class="btn small light" hidden><i data-lucide="download"></i> Instalar app</button>
     <!-- end -->
     <!-- pages -->
-    <a class="btn dark small" href="https://github.com/devnnex/MIRROW-ONE-TOUCE.COM#readme" id="project">Ver proyecto <i data-lucide="arrow-up-right"></i></a>
+    <button class="btn dark small" id="install-guide">Cómo instalar</button>
     <!-- end -->
     <button class="icon-btn" id="menu" aria-label="Menú" aria-expanded="false" aria-controls="nav"><i data-lucide="menu"></i></button>
   </div>
@@ -39,15 +39,16 @@
     <h1>Tú dale play. <span>Mirrow salta.</span></h1>
     <p>Detecta el botón «Saltar» en YouTube y hace clic por ti, en tiempo real.</p>
     <div class="actions">
-      <!-- app -->
-      <a id="android-download" class="btn dark" href="/mirrow-android.apk" download="Mirrow-Android.apk" aria-label="Instalar para Android" title="Descargar APK beta de Mirrow para Android 10 o posterior" hidden>
+      <a id="android-download" class="btn dark" href="./mirrow-android.apk" download="Mirrow-Android.apk" aria-label="Instalar para Android" title="Descargar APK beta de Mirrow para Android 10 o posterior" hidden>
         <img src="./android.svg" alt="" width="27" height="16">
         <span>Instalar para Android<sup aria-hidden="true">™</sup></span>
       </a>
-      <!-- end -->
       <a class="btn primary" href="#planes">Ver planes <i data-lucide="arrow-right"></i></a>
       <button class="btn light" id="try"><i class="filled" data-lucide="play"></i> Probar demo</button>
     </div>
+    <!-- pages -->
+    <div id="download-info" hidden>Android 10 o posterior · APK de {{apkSize}} MB<br>La beta requiere una activación de prueba.</div>
+    <!-- end -->
     <div class="player" id="demo" role="group" aria-label="Reproductor de demostración">
       <img class="still" src="./escucha.webp" srcset="./escucha-sm.webp 840w, ./escucha.webp 1942w" sizes="(max-width: 1120px) 94vw, 1060px" alt="Mujer con audífonos naranjas escuchando música frente a las montañas" fetchpriority="high">
       <div class="live" role="status"><span class="dot"></span><span id="demo-status">Mirrow activo</span></div>
@@ -71,7 +72,7 @@
   <section id="como" class="section container">
     <h2>Cómo funciona</h2>
     <div class="steps">
-      <article><i data-lucide="puzzle"></i><h3>Conecta el navegador</h3><p>Instala el complemento de Mirrow y activa el detector desde el panel.</p></article>
+      <article><i data-lucide="puzzle"></i><h3>Activa Mirrow</h3><p>En Android, instala la app e importa tu activación. Si usas el navegador, conecta el complemento desde el panel.</p></article>
       <article><i data-lucide="scan-text"></i><h3>Reproduce en YouTube</h3><p>Mirrow busca «Saltar» en los controles del reproductor mientras ves videos o escuchas música.</p></article>
       <article><i data-lucide="mouse-pointer-click"></i><h3>Deja que haga clic</h3><p>Cuando el botón se habilita, Mirrow lo pulsa una sola vez y espera a que vuelva a aparecer.</p></article>
     </div>
@@ -96,7 +97,7 @@
     <!-- end -->
     <!-- pages -->
     <h2>Planes de Mirrow</h2>
-    <p>Esta demo muestra los precios de la aplicación. Las compras están desactivadas.</p>
+    <p>Un solo pago por período. Las compras aún no están disponibles durante la beta.</p>
     <!-- end -->
     <div id="plan-list"></div>
     <!-- app -->

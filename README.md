@@ -2,13 +2,13 @@
 
 Mirrow automatiza un clic en «Saltar» mientras se reproduce contenido de YouTube o YouTube Music. Espera a que el control aparezca de nuevo para repetir la acción. Está diseñado para la interfaz en español y deja reproducir los anuncios que no se pueden saltar.
 
-## Demo en GitHub Pages
+## Descarga de Mirrow para Android
 
-[Abrir la demo de Mirrow](https://devnnex.github.io/MIRROW-ONE-TOUCE.COM/). Pulsa **Probar demo** para ver el salto simulado y consulta la compatibilidad de cada dispositivo. Esta versión funciona sin cuenta y sin permisos de pantalla.
+[Abre Mirrow en tu teléfono](https://devnnex.github.io/MIRROW-ONE-TOUCE.COM/) y toca **Instalar para Android**. El archivo `Mirrow-Android.apk` se descarga directamente. La guía **Cómo instalar** explica cómo instalar la beta, importar la activación de prueba y configurar el detector. Necesitas Android 10 o posterior. La demo del navegador funciona sin cuenta y sin permisos de pantalla.
 
-La plantilla `index.html` de la raíz se comparte con la aplicación completa. Con Node.js 24 y las dependencias instaladas, `npm run build:pages` genera `dist/pages/index.html` y sus recursos con rutas relativas. `npm run test:pages` compila la demo y verifica sus archivos y enlaces. Cada push a `main` ejecuta estas pruebas y publica únicamente `dist/pages` mediante [GitHub Actions](.github/workflows/pages.yml).
+La web usa la plantilla `index.html` de la raíz. Con Node.js 24 y las dependencias instaladas, `npm run build:pages` genera `dist/pages/index.html` y sus recursos con rutas relativas. Toma el instalador de `dist/android/Mirrow-Android.apk` si corresponde a la versión publicada o lo obtiene de GitHub Releases. Comprueba el tamaño y el SHA-256 registrados en `android/release.json` antes de incluirlo. Cada push a `main` ejecuta `npm run test:pages` y publica únicamente `dist/pages` mediante [GitHub Actions](.github/workflows/pages.yml).
 
-GitHub Pages [aloja contenido estático](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) y [limita el uso comercial](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). El panel, la PWA, las cuentas, los pagos, las licencias y la distribución de complementos requieren la aplicación con su propio servidor.
+GitHub Pages [aloja contenido estático](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) y [limita el uso comercial](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). El panel, la PWA, las cuentas, los pagos, la emisión de licencias y los complementos del navegador requieren la aplicación con su propio servidor.
 
 ## Empezar en un computador
 
@@ -29,7 +29,7 @@ La dirección 127.0.0.1 apunta al dispositivo donde se abre. El teléfono no alc
 
 La aplicación usa [AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) con los dos paquetes de YouTube indicados en el XML. Comprueba la ventana activa, el bloqueo del dispositivo y la señal de reproducción de Android. La señal de audio es global y puede no reflejar correctamente reproducciones silenciosas. La ruta directa usa controles accesibles y habilitados. En Android 14+ la opción visual analiza en memoria fotogramas de la ventana de YouTube mediante [ML Kit incluido en el APK](https://developers.google.com/ml-kit/vision/text-recognition/v2/android). No solicita permiso de Internet. Si un control carece de etiqueta, intenta asociar la palabra a un botón visible. Cuando tampoco hay botón accesible, el toque por coordenadas exige dos detecciones estables en la zona derecha, contexto publicitario y revalidación de la ventana. Es posible que existan falsos positivos o que la protección de captura de algunos reproductores impida leer la imagen. No se usa una grabación continua ni se almacenan fotogramas.
 
-Esta compilación usa firma de depuración. Es una beta para pruebas privadas. Para distribuirla hay que firmar una versión de lanzamiento, probar varios dispositivos y revisar los [requisitos de Google Play para Accesibilidad](https://support.google.com/googleplay/android-developer/answer/10964491). No hay aprobación de tienda ni pruebas en un teléfono físico.
+La beta pública usa una firma de lanzamiento y acepta únicamente activaciones del entorno de prueba con el que se compiló. Si ya instalaste una versión de depuración con otra firma, conserva tu activación antes de desinstalarla. Quedan pendientes las pruebas en teléfonos físicos y la revisión de los [requisitos de Google Play para Accesibilidad](https://support.google.com/googleplay/android-developer/answer/10964491) para una futura publicación en la tienda.
 
 ## Navegadores móviles
 
@@ -82,6 +82,8 @@ node scripts/package-android.js
 ```
 
 La configuración incorpora el origen, el ambiente y la clave pública de la instalación al APK. Para generar un APK de distribución hay que compilar y firmar la variante release y pasar su ruta a `node scripts/package-android.js`. Reinicia Mirrow después de empaquetarlo. Cambiar el origen, el entorno o la clave de firma implica recompilar los clientes. El APK no contiene credenciales de pago.
+
+Para actualizar la descarga pública, aumenta `versionCode` y `versionName`, ejecuta `gradle -p android :app:testReleaseUnitTest :app:assembleRelease` y [firma el APK](https://developer.android.com/studio/publish/app-signing) con la misma clave de lanzamiento. Verifica la firma con `apksigner verify --verbose --print-certs`. Conserva una copia privada de la clave y sus credenciales. Publica el archivo firmado como `Mirrow-Android.apk` en una nueva versión de GitHub Releases y actualiza la etiqueta, el tamaño en bytes y el SHA-256 en `android/release.json`. Ejecuta `npm run test:pages` antes de subir los cambios.
 
 ## Alcance de esta entrega
 

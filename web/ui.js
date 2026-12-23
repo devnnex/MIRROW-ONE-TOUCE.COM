@@ -108,16 +108,44 @@ async function nativeAndroid() {
 
 export function setup(platform = device, browserOnly = false) {
   if (import.meta.env.PAGES) {
-    const [title, detail] = {
-      pc: ["Computador", "En Chrome o Edge, instala la extensión de Mirrow y activa el detector desde el panel en ese mismo navegador."],
-      android: ["Android", "La app beta funciona con YouTube desde Android 10 con permiso de Accesibilidad. La lectura visual requiere Android 14 o posterior. También puedes usar YouTube web en Firefox con Violentmonkey."],
-      iphone: ["iPhone", "Usa YouTube web en Safari con Userscripts. iOS impide que Mirrow pulse controles dentro de la app de YouTube."]
-    }[platform];
-    modal(title, `<p>${detail}</p>
-      <p class="notice">La demo simula el salto en esta página. Para usar el detector necesitas la aplicación completa.</p>
-      <a class="btn dark" href="${$("#project").href}">Ver instrucciones <i data-lucide="arrow-up-right"></i></a>`);
+    installationGuide(platform);
   } else {
     return setupApp(platform, browserOnly);
+  }
+}
+
+function installationGuide(platform) {
+  const guides = {
+    android: `<p>Necesitas Android 10 o posterior y una activación de prueba para usar el detector.</p>
+      <ol>
+        <li>Descarga la app en tu teléfono. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b>.</li>
+        <li>Abre Mirrow. En <b>Mi plan</b>, toca <b>Importar activación</b> y elige tu archivo <b>Mirrow-activacion.txt</b>.</li>
+        <li>Toca <b>Configurar accesibilidad</b> y revisa el permiso para detectar y pulsar «Saltar» en YouTube. Si lo aceptas, vuelve a Mirrow y toca <b>Activar detector</b>.</li>
+      </ol>
+      <p class="notice">Si Android restringe la instalación o el permiso, el detector no estará disponible en ese dispositivo.</p>`,
+    iphone: `<p>En iPhone, Mirrow funciona con YouTube en Safari y la extensión Userscripts. No puede pulsar botones dentro de la app de YouTube.</p>
+      <p>La descarga de esta beta es para Android. Puedes probar la demo en Safari sin instalar nada.</p>`,
+    pc: `<p>En el computador, Mirrow usa un complemento para Chrome o Edge. Se instala desde el panel de tu cuenta.</p>
+      <p>Esta beta ofrece la descarga para Android. Puedes probar la demo en tu navegador.</p>`
+  };
+  modal("Cómo instalar", `
+    <div class="chooser">${[["android","Android"],["iphone","iPhone"],["pc","Computador"]].map(([key,label]) =>
+      `<button data-platform="${key}" class="${key === platform ? "selected" : ""}" aria-pressed="${key === platform}">${label}</button>`).join("")}</div>
+    ${guides[platform]}`);
+  dialog.querySelectorAll("[data-platform]").forEach(b => b.onclick = () => installationGuide(b.dataset.platform));
+  if (platform === "android") {
+    const download = $("#android-download").cloneNode(true);
+    download.removeAttribute("id");
+    download.hidden = false;
+    download.querySelector("span").textContent = "Descargar Mirrow";
+    download.setAttribute("aria-label", "Descargar Mirrow para Android");
+    $("#modal-content").append(download);
+  } else {
+    const button = document.createElement("button");
+    button.className = "btn primary";
+    button.textContent = "Probar demo";
+    button.onclick = () => { dialog.close(); $("#try").click(); };
+    $("#modal-content").append(button);
   }
 }
 
@@ -146,6 +174,16 @@ function setupApp(platform, browserOnly) {
 
 export function navigation() {
   icons();
+  if (import.meta.env.PAGES) {
+    $("#android-download").hidden = $("#download-info").hidden = apple;
+    $("#install-guide").onclick = () => installationGuide(apple ? "iphone" : "android");
+    document.addEventListener("click", event => {
+      if (event.target.closest('a[download="Mirrow-Android.apk"]')) {
+        if (dialog.open) dialog.close();
+        toast("Cuando termine la descarga, abre Mirrow-Android.apk en Descargas.");
+      }
+    });
+  }
   $(".close").onclick = () => dialog.close();
   dialog.addEventListener("click", e => {
     if (e.target !== dialog) return;
@@ -162,7 +200,7 @@ export function navigation() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") toggle(false); });
   document.querySelectorAll("[data-device]").forEach(b => b.onclick = () => setup(b.dataset.device));
   $("#privacy-btn").onclick = () => modal("Privacidad", import.meta.env.PAGES ?
-    "<p>Esta demo reproduce una simulación en tu navegador. No solicita acceso a la pantalla, datos personales ni información de pago.</p>" : `
+    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>La app para Android usa Accesibilidad para leer y pulsar «Saltar» en YouTube y YouTube Music. La lectura visual opcional procesa las imágenes en el teléfono, sin guardarlas ni enviarlas. Tu activación y el contador de saltos se guardan en el dispositivo.</p>" : `
     <p>La detección y la lectura opcional de pantalla se procesan en tu navegador o en el complemento Android. Mirrow no sube ni almacena capturas o títulos de videos.</p>
     <p>El complemento conserva en tu dispositivo la activación, el número de saltos y la hora del último clic.</p>
     <p>Si creas una cuenta, el servidor guarda tu correo, la contraseña protegida con scrypt y las referencias y estados de tus pagos. Una cookie de sesión permite reconocerte durante 30 días.</p>

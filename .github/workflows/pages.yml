@@ -1,4 +1,4 @@
-name: Publicar la demo de Mirrow
+name: Publicar Mirrow y la descarga para Android
 
 on:
   push:

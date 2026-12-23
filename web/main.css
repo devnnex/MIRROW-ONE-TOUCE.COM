@@ -46,6 +46,8 @@ p{color:var(--muted);text-wrap:pretty}
 .hero p,.section>p{font-size:clamp(17px,1.42vw,21px);line-height:1.5;margin:21px auto 0;letter-spacing:-.025em}
 .actions{justify-content:center;margin-top:29px}
 #android-download sup{font-size:.58em;line-height:0}
+#download-info{margin-top:14px;color:var(--muted);font-size:14px;line-height:1.45}
+#download-info:not([hidden])+.player{margin-top:32px}
 .player{position:relative;isolation:isolate;overflow:hidden;margin:clamp(40px,5.8vh,66px) auto 0;width:min(100%,1060px);aspect-ratio:2.43;border-radius:26px;background:#28414a;box-shadow:0 28px 62px -36px #23221c55,0 3px 6px #23221c08;color:#fff;text-align:left}
 .still,.player:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:40% 45%;z-index:-2}
 .player:after{content:"";z-index:-1;background:linear-gradient(transparent 56%,#1110121c 70%,#080808ad)}

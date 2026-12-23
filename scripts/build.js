@@ -3,14 +3,37 @@ import sharp from "sharp";
 import { mkdir, copyFile, writeFile, readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { relative, join } from "node:path";
+import release from "../android/release.json" with { type: "json" };
+
+// Solo se sirve el APK firmado y publicado para esta versión, nunca el de depuración.
+async function publishAndroid(folder) {
+  const filename = "Mirrow-Android.apk";
+  const matches = bytes => bytes.length === release.bytes &&
+    createHash("sha256").update(bytes).digest("hex") === release.sha256;
+  let apk = await readFile("dist/android/" + filename).catch(err => {
+    if (err.code !== "ENOENT") throw err;
+  });
+  if (!apk || !matches(apk)) {
+    const path = "https://github.com/devnnex/MIRROW-ONE-TOUCE.COM/releases/download/";
+    const response = await fetch(path + encodeURIComponent(release.tag) + "/" + filename, {
+      signal: AbortSignal.timeout(120_000)
+    });
+    if (!response.ok) throw Error("No se pudo obtener el APK de Mirrow. HTTP " + response.status);
+    apk = Buffer.from(await response.arrayBuffer());
+    if (!matches(apk)) throw Error("El APK descargado no corresponde a la versión firmada.");
+  }
+  await writeFile(folder + "mirrow-android.apk", apk);
+}
 
 const pages = process.argv.includes("--pages");
 const output = pages ? "dist/pages/" : "dist/site/";
 await mkdir(pages ? output : output + "ocr", { recursive: true });
+if (pages) await publishAndroid(output);
 const template = await readFile("index.html", "utf8");
 const target = pages ? "pages" : "app";
 const html = template.replace(/<!-- (app|pages) -->([\s\S]*?)<!-- end -->/g,
-  (_, section, content) => section === target ? content : "");
+  (_, section, content) => section === target ? content : "")
+  .replace("{{apkSize}}", (release.bytes / 1_000_000).toLocaleString("es-CO", { maximumFractionDigits: 1 }));
 await writeFile(output + "index.html", html);
 const dependencies = {
   "mark.svg": "assets/mark.svg", "android.svg": "assets/android.svg", "main.css": "web/main.css",

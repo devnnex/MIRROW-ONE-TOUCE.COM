@@ -1,21 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import release from "../android/release.json" with { type: "json" };
 
 const output = "dist/pages/";
 const html = await readFile(output + "index.html", "utf8");
 const css = await readFile(output + "main.css", "utf8");
 const js = await readFile(output + "main.js", "utf8");
 
-test("Pages publica únicamente los archivos de la demo", async () => {
+test("Pages publica únicamente la portada y el instalador", async () => {
   assert.deepEqual((await readdir(output)).sort(), [
     "android.svg", "dm.woff2", "escucha-sm.webp", "escucha.webp", "font-license.txt",
-    "icon-180.png", "index.html", "main.css", "main.js", "mark.svg"
+    "icon-180.png", "index.html", "main.css", "main.js", "mark.svg", "mirrow-android.apk"
   ]);
   assert.match(html, /id="try"/);
   assert.match(html, /id="plan-list"/);
-  assert.doesNotMatch(html, /<!-- (app|pages|end) -->|id="(dashboard|payment|android-download)"|rel="manifest"/);
-  assert.doesNotMatch(js, /\/api\/|checkout\.wompi\.co|serviceWorker|mirrow-android\.apk/);
+  assert.doesNotMatch(html, /<!-- (app|pages|end) -->|id="(dashboard|payment|project)"|rel="manifest"|{{apkSize}}/);
+  assert.doesNotMatch(js, /\/api\/|checkout\.wompi\.co|serviceWorker|github\.com\/devnnex/i);
+});
+
+test("El enlace descarga directamente la beta firmada y conserva el nombre del APK", async () => {
+  const anchor = html.match(/<a id="android-download"[^>]*>/)?.[0];
+  assert.ok(anchor);
+  assert.match(anchor, /href="\.\/mirrow-android\.apk"/);
+  assert.match(anchor, /download="Mirrow-Android\.apk"/);
+  assert.doesNotMatch(anchor, /target=/);
+  const apk = await readFile(output + "mirrow-android.apk");
+  assert.equal(apk.length, release.bytes);
+  assert.equal(createHash("sha256").update(apk).digest("hex"), release.sha256);
 });
 
 test("Los recursos y los enlaces internos funcionan en una subcarpeta", async () => {
@@ -27,7 +40,6 @@ test("Los recursos y los enlaces internos funcionan en una subcarpeta", async ()
   }
   for (const [, path] of css.matchAll(/url\(['"]?([^)'"]+)/g)) paths.push(path);
   for (const path of paths) {
-    if (path.startsWith("https://github.com/")) continue;
     const url = new URL(path, base);
     assert.ok(url.href.startsWith(base.href), path);
     const file = url.pathname.slice(base.pathname.length) || "index.html";
