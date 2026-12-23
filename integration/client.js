@@ -77,7 +77,7 @@ function youtube() {
   } else {
     chrome.runtime.onMessage.addListener((message,sender,reply)=>{
       if (sender.id===chrome.runtime.id && message?.action==="mirrow-status") {
-        reply({playing:active() && playingNow,active:active()});
+        reply({playing:active() && playingNow,active:active(),reduced:active() && !!watch?.reduced()});
       }
     });
     chrome.storage.onChanged.addListener((changes, area) => {

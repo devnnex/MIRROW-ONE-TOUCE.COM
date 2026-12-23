@@ -1,5 +1,5 @@
 <resources>
-    <string name="service_description">Mirrow usa Accesibilidad para leer los controles de YouTube y YouTube Music y pulsar «Saltar» por ti. La lectura visual opcional analiza imágenes en el teléfono. Las imágenes no se guardan ni se envían. Puedes pausar Mirrow en cualquier momento.</string>
+    <string name="service_description">Mirrow usa Accesibilidad para leer los controles de YouTube y YouTube Music y pulsar «Saltar» o «Skip». Si lo eliges, baja el volumen multimedia durante los anuncios. La lectura visual opcional se realiza en el teléfono. Las imágenes no se guardan ni se envían.</string>
     <style name="MirrowTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#DD400E</item>
         <item name="android:windowBackground">#FCFBF8</item>

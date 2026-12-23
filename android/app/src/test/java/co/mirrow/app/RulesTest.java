@@ -13,12 +13,29 @@ public class RulesTest {
         assertTrue(Rules.matches(" SALTAR "));
         assertTrue(Rules.matches("Saltar los anuncios"));
         assertTrue(Rules.matches("Omitir anuncio"));
+        assertTrue(Rules.matches("Skip"));
+        assertTrue(Rules.matches("SKIP AD"));
+        assertTrue(Rules.matches("Skip Ads, button"));
+        assertTrue(Rules.matches("Skip the advertisement"));
+        assertFalse(Rules.matches("Skip intro"));
+        assertFalse(Rules.matches("Skip to next video"));
+        assertFalse(Rules.labelled("Skip ad in 5","Skip"));
         assertTrue(Rules.labelled(null,"Saltar anuncio, botón"));
         assertFalse(Rules.labelled("Saltar en 5","Saltar"));
         assertFalse(Rules.matches("Omitir introducción"));
         assertFalse(Rules.matches("Saltar en 3"));
         assertFalse(Rules.matches("Saltar al siguiente"));
         assertFalse(Rules.matches(null));
+    }
+    @Test public void timerSignalsOnlyDuringAds() {
+        assertTrue(Rules.adIndicator("com.google.android.youtube:id/ad_skip_button",null,null));
+        assertTrue(Rules.adIndicator(null,"Ad 1 of 2 · 0:28",null));
+        assertTrue(Rules.adIndicator(null,null,"Saltar en 5 segundos"));
+        assertTrue(Rules.adIndicator(null,"Skip ad in 3",null));
+        assertTrue(Rules.adIndicator(null,"Patrocinado · 2 de 2",null));
+        assertFalse(Rules.adIndicator(null,"How to skip ads",null));
+        assertFalse(Rules.adIndicator(null,"Sponsored",null));
+        assertFalse(Rules.adIndicator("ad_banner","Un anuncio muy gracioso",null));
     }
     @Test public void captureModes() {
         for(int sdk=29;sdk<=37;sdk++) {

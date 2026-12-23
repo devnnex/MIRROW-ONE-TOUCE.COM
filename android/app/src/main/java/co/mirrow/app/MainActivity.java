@@ -159,7 +159,7 @@ public final class MainActivity extends Activity {
         badge.setPadding(dp(15),dp(7),dp(15),dp(7));
         badge.getLayoutParams().width=LinearLayout.LayoutParams.WRAP_CONTENT;
         text(plus ? "Todo listo" : "Tu plan",34,INK,true,18);
-        detail=text(plus ? "Abre YouTube aquí y elige un video. Mirrow pulsará «Saltar» cuando el botón esté disponible." : "",17,GRAY,false,8);
+        detail=text(plus ? "Elige un video. Mirrow baja el volumen del anuncio, pulsa «Saltar» o «Skip» y recupera el volumen al terminar." : "",17,GRAY,false,8);
         if (plus) {
             action=primary("Activar Mirrow",R.id.activate,v->{
                 if (License.until(this)>System.currentTimeMillis()) startActivity(new Intent(this,PlayerActivity.class));

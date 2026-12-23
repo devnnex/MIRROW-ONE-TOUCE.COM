@@ -74,6 +74,7 @@ const androidGuide = `
   <p>¿Aún no tienes Plus? Toca <b>Crear cuenta o elegir un plan</b>. Completa el pago de prueba en el navegador y elige <b>Continuar en la app</b>.</p>
   <details><summary>¿Y si uso la app externa de YouTube?</summary>
     <p>Solo para ese modo, toca <b>Usar la app externa de YouTube</b> y revisa el permiso de Accesibilidad. Si tu teléfono lo restringe, puedes seguir viendo videos públicos dentro de Mirrow.</p>
+    <p>La opción <b>Bajar volumen en anuncios</b> cambia temporalmente el volumen multimedia de todo el teléfono. Dentro de Mirrow el ajuste se aplica automáticamente al video.</p>
     <p>En ese modo la lectura visual es opcional. Android 10 pide compartir pantalla por sesión. En Android 11 a 13 el sistema entrega la pantalla completa y se analiza el área de YouTube. Desde Android 14 se solicita solo su ventana. Las imágenes se procesan en el teléfono.</p>
   </details>`;
 
@@ -195,7 +196,8 @@ export function navigation() {
     <p>Si creas una cuenta, el servidor guarda tu correo, la contraseña protegida con scrypt y las referencias y estados de tus pagos. Una cookie de sesión permite reconocerte durante 30 días.</p>
     <p>Wompi recibe los datos del medio de pago en su propio sitio. Mirrow no solicita datos de tarjeta.</p>`);
   $("#faq-btn").onclick = () => modal("Preguntas frecuentes", `
-    <h3>¿Qué puede saltar?</h3><p>Mirrow busca el botón «Saltar» en YouTube en español. Los anuncios que no se pueden saltar continúan.</p>
+    <h3>¿Qué puede saltar?</h3><p>Mirrow reconoce «Saltar», «Omitir» y «Skip» en los controles del reproductor. Si el anuncio no permite saltarlo, espera a que termine.</p>
+    <h3>¿Qué pasa con el volumen?</h3><p>En los reproductores compatibles, Mirrow deja el volumen del anuncio al 20 % del nivel anterior. Si lo cambias, conserva tu ajuste. Algunos navegadores móviles solo permiten cambiarlo con los botones del dispositivo.</p>
     <h3>¿Debo compartir pantalla?</h3><p>El reproductor de Mirrow en Android detecta el botón directamente, sin permisos de pantalla. En Chrome o Edge de escritorio puedes añadir lectura visual al compartir la pestaña.</p>
     <h3>¿Funciona con la app de YouTube?</h3><p>En Android la opción de control externo requiere Accesibilidad. Dentro de Mirrow puedes ver videos públicos con YouTube web. En iPhone necesitas Safari con Userscripts. Mirrow es independiente de YouTube y Google.</p>
     ${import.meta.env.PAGES ?

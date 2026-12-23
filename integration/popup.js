@@ -29,7 +29,8 @@ async function status() {
   toggle.setAttribute("aria-label",title);
   $("hint").textContent=!ready?"Abre el panel y activa Mirrow con tu plan para conectar este navegador.":
     !on?"Enciende el detector para saltar anuncios en YouTube.":
-    video?.playing?"Video en reproducción. Esperando el botón «Saltar».":
+    video?.reduced?"Anuncio en curso · Volumen reducido al 20 % del nivel anterior.":
+    video?.playing?"Video en reproducción. Esperando «Saltar» o «Skip».":
     video?"YouTube conectado. Reproduce un video para empezar.":
     "Abre YouTube o recarga su pestaña si ya estaba abierta.";
   $("count").textContent=confirmedStats?.count ?? 0;

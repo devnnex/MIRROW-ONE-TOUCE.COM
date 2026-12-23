@@ -1,6 +1,8 @@
 # Mirrow
 
-Mirrow automatiza un clic en «Saltar» mientras se reproduce contenido de YouTube o YouTube Music. Espera a que el control aparezca de nuevo para repetir la acción. Está diseñado para la interfaz en español y deja reproducir los anuncios que no se pueden saltar.
+Mirrow reconoce «Saltar», «Omitir», «Skip», «Skip ad» y «Skip ads» durante la reproducción de YouTube o YouTube Music. Pulsa el botón habilitado una vez por aparición. Las cuentas regresivas y «Skip intro» no activan el clic.
+
+En la extensión 1.2.0 y en el reproductor de Mirrow 1.6, la detección de un anuncio baja el [volumen del video](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/volume) al 20 % del nivel previo. El ajuste termina cuando desaparecen las señales del anuncio o se detiene el detector. Si cambias el volumen, se respeta tu ajuste. Los videos silenciados continúan en silencio. El navegador puede impedir el cambio de volumen, en particular en dispositivos móviles.
 
 ## Descarga de Mirrow para Android
 
@@ -35,6 +37,8 @@ El reproductor usa [Android System WebView](https://developer.android.com/develo
 La app envía el inicio de sesión por HTTPS a Mirrow y conserva una sesión de consulta del plan cifrada con Android Keystore. La contraseña no se almacena en la app. Un plan vigente permite recibir una licencia de hasta 24 horas, sin superar el vencimiento del plan ni de la sesión. Los controles del navegador y el pago de Wompi conservan su propio flujo de autorización.
 
 ## Control opcional de la app externa
+
+En este modo, activa **Bajar volumen en anuncios** si quieres que Mirrow ajuste el volumen. Android [comparte el volumen multimedia entre las aplicaciones](https://developer.android.com/media/platform/output), por lo que esta opción se inicia desactivada. Se usa el paso más cercano al 20 % que siga siendo audible. Se omite la restauración si el nivel o la salida han cambiado. Un dispositivo con volumen fijo puede impedir el ajuste. Si Android termina el proceso durante el anuncio, puede ser necesario recuperar el volumen manualmente.
 
 Para automatizar la app independiente de YouTube o YouTube Music elige **Usar la app externa de YouTube** y **Activar control externo**. Revisa el aviso antes de confirmar el permiso de [Accesibilidad](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService). Mirrow espera cinco minutos mientras vuelves de Ajustes. Usa **Pausar control externo** para detenerlo. Si tenías el modo externo activo en la versión anterior, puedes pausarlo desde ese mismo menú.
 

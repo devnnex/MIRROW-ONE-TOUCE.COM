@@ -35,7 +35,7 @@ public final class PlayerActivity extends Activity {
     private DeviceAccount account;
     private SharedPreferences prefs;
     private long until;
-    private boolean visible,paused,failed;
+    private boolean visible,paused,failed,scanning;
     private String script;
     private WebView player;
     private TextView toggle,summary;
@@ -178,6 +178,7 @@ public final class PlayerActivity extends Activity {
 
     private void showError(String message) {
         failed=true;
+        releaseAudio();
         hideFull();
         if (player!=null) { player.onPause(); player.setVisibility(View.GONE); }
         progress.setVisibility(View.INVISIBLE);
@@ -191,6 +192,7 @@ public final class PlayerActivity extends Activity {
     }
 
     private void update() {
+        if (paused || failed) releaseAudio();
         toggle.setText(paused ? "Reanudar" : "Pausar");
         toggle.setVisibility(failed ? View.INVISIBLE : View.VISIBLE);
         summary.setText(failed ? "" : paused ? "En pausa" : count>0 ? "Activo · "+count : "Activo");
@@ -202,6 +204,7 @@ public final class PlayerActivity extends Activity {
     private boolean validatePlan() {
         until=License.until(this);
         if (until>System.currentTimeMillis()) return true;
+        releaseAudio();
         if (!isFinishing()) {
             Toast.makeText(this,"Revisa la vigencia de tu plan en Mirrow.",Toast.LENGTH_SHORT).show();
             finish();
@@ -222,14 +225,24 @@ public final class PlayerActivity extends Activity {
         String url=player.getUrl();
         if (hasWindowFocus() && url!=null && allowed(Uri.parse(url),false)) {
             WebView current=player;
+            scanning=true;
             current.evaluateJavascript(script,result->{
                 if ("true".equals(result) && current==player && visible && !paused && !isFinishing()) {
                     count++;
                     summary.setText("Activo · "+count);
                 }
             });
-        }
+        } else releaseAudio();
         main.postDelayed(poll,220);
+    }
+
+    private void releaseAudio() {
+        if (!scanning || player==null) return;
+        scanning=false;
+        String url=player.getUrl();
+        if (url!=null && allowed(Uri.parse(url),false)) {
+            player.evaluateJavascript("(()=>{const s=window[Symbol.for('co.mirrow.skip')];if(s)s.release()})()",null);
+        }
     }
 
     private void hideFull() {
@@ -260,6 +273,7 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onPause() {
         visible=false;
+        releaseAudio();
         prefs.unregisterOnSharedPreferenceChangeListener(changed);
         main.removeCallbacksAndMessages(null);
         if (player!=null) player.onPause();
@@ -275,6 +289,7 @@ public final class PlayerActivity extends Activity {
         else finish();
     }
     private void releasePlayer() {
+        releaseAudio();
         hideFull();
         if (player!=null) {
             content.removeView(player);

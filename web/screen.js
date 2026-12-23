@@ -69,9 +69,9 @@ async function read(current) {
       if (isSkipLabel(data.text) && info(current.track)?.button?.token === button.token) {
         await bridge("visual", { tab: current.tab, token: button.token });
         current.last = button.token;
-        status.textContent = "«Saltar» detectado en pantalla.";
+        status.textContent = "Botón de salto detectado en pantalla.";
       }
-    } else status.textContent = meta.playing ? "Buscando «Saltar» en la pestaña…" : "Esperando la reproducción…";
+    } else status.textContent = meta.playing ? "Buscando «Saltar» o «Skip» en la pestaña…" : "Esperando la reproducción…";
     current.timer = setTimeout(() => read(current), 275);
   } catch {
     if (current !== session) return;
@@ -107,7 +107,7 @@ export async function share() {
     await $("#capture").play();
     if (current !== session) return;
     const { createWorker, PSM } = await import("tesseract.js");
-    const worker = await createWorker("spa", 1, {
+    const worker = await createWorker(["spa","eng"], 1, {
       workerPath: "/ocr/worker.min.js", corePath: "/ocr/core.js", langPath: "/ocr", workerBlobURL: false,
       errorHandler() { if (current === session) { stop(); toast("No se pudo iniciar el lector visual."); } }
     });

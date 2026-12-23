@@ -43,6 +43,12 @@ public class CompatibilityTest {
     public void grantOnceThenToggle() {
         try (var controller=Robolectric.buildActivity(ExternalActivity.class).setup()) {
             ExternalActivity app=controller.get();
+            android.widget.CheckBox volume=app.findViewById(R.id.external_volume);
+            assertFalse(volume.isChecked());
+            volume.performClick();
+            assertTrue(License.state(app).getBoolean(MediaVolume.OPT_IN,false));
+            volume.performClick();
+            assertFalse(License.state(app).getBoolean(MediaVolume.OPT_IN,true));
             TextView power=app.findViewById(R.id.activate);
             assertTrue(power.performClick());
             AlertDialog prompt=ShadowAlertDialog.getLatestAlertDialog();

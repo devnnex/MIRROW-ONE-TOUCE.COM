@@ -5,7 +5,23 @@ import java.util.regex.Pattern;
 
 final class Rules {
     private static final Pattern SKIP = Pattern.compile(
-        "^(?:saltar|omitir)(?: (?:(?:el |los )?anuncios?|publicidad))?(?:,? bot[oó]n)?$", Pattern.CASE_INSENSITIVE);
+        "^(?:(?:saltar|omitir)(?: (?:(?:el |los )?anuncios?|publicidad))?|skip(?: (?:the )?(?:ads?|advertisements?))?)(?:,? (?:bot[oó]n|button))?$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AD_TIMER = Pattern.compile(
+        "(?iu)^(?:(?:anuncios?|publicidad|patrocinado|ads?|advertisement|sponsored)\\s*[·:|•-]?\\s*"+
+        "(?:\\d+\\s+(?:de|of)\\s+\\d+|\\d{1,2}:\\d{2}|\\d+\\s*(?:s|sec|seg))"+
+        "(?:\\s*[·:|•-]?\\s*\\d{1,2}:\\d{2})?|"+
+        "(?:skip(?: ads?)? in|(?:saltar|omitir)(?: anuncios?)? en) \\d+(?: ?(?:s|segundos?|seconds?))?)$");
+    private static final Pattern AD_VIEW = Pattern.compile(
+        "(?i)^(?:ad_(?:skip_button|countdown|time_remaining|duration_remaining|skip_countdown|skip_text|skip_timer|progress_text)|skip_ad_button)$");
+
+    static boolean adIndicator(String id,CharSequence text,CharSequence description) {
+        if (id!=null && AD_VIEW.matcher(id.substring(id.lastIndexOf('/')+1)).matches()) return true;
+        return timer(text) || timer(description);
+    }
+
+    private static boolean timer(CharSequence label) {
+        return label!=null && label.length()<=70 && AD_TIMER.matcher(label.toString().trim()).matches();
+    }
 
     static boolean target(CharSequence pkg) {
         return "com.google.android.youtube".contentEquals(String.valueOf(pkg)) ||

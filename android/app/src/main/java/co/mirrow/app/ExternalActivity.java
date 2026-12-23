@@ -80,6 +80,16 @@ public final class ExternalActivity extends Activity {
         detail=text("",14,GRAY,false);
         detail.setGravity(Gravity.CENTER);
         detail.setPadding(0,dp(4),0,dp(8));
+        CheckBox reduce=new CheckBox(this);
+        reduce.setId(R.id.external_volume);
+        reduce.setText("Bajar volumen en anuncios");
+        reduce.setTextColor(INK);
+        reduce.setTextSize(16);
+        reduce.setMinHeight(dp(48));
+        reduce.setChecked(prefs.getBoolean(MediaVolume.OPT_IN,false));
+        reduce.setOnCheckedChangeListener((v,checked)->prefs.edit().putBoolean(MediaVolume.OPT_IN,checked).apply());
+        column.addView(reduce,LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT);
+        text("En este modo Android cambia el volumen multimedia de todo el teléfono. Mirrow lo restaura al terminar el anuncio si no cambias el nivel o la salida de audio.",14,GRAY,false);
         visual=link("",v->changeVisual());
         help=link("Ayuda para activar Mirrow",v->help());
         text("El permiso solo se necesita para controlar otra aplicación. Puedes volver a Mirrow y ver videos allí sin este acceso.",15,GRAY,false);
@@ -112,7 +122,7 @@ public final class ExternalActivity extends Activity {
         }
         if (prompt!=null && prompt.isShowing()) return;
         boolean screenshot=Build.VERSION.SDK_INT>=30;
-        String message="Android concede un permiso amplio para leer la pantalla y realizar acciones. Mirrow lo usa para detectar y pulsar «Saltar» en YouTube y YouTube Music.";
+        String message="Android concede un permiso amplio para leer la pantalla y realizar acciones. Mirrow lo usa para detectar y pulsar «Saltar» o «Skip» en YouTube y YouTube Music.";
         if (screenshot) message+="\n\n"+visualNotice()+" También puedes elegir solo los botones.";
         if (!connected()) message+="\n\nEn Accesibilidad busca Mirrow en las apps o servicios instalados y habilítalo. Mirrow quedará activo al conceder el permiso.";
         AlertDialog.Builder builder=new AlertDialog.Builder(this)
@@ -181,7 +191,7 @@ public final class ExternalActivity extends Activity {
             "En Redmi y Xiaomi, busca «Accesibilidad» en Ajustes y revisa las aplicaciones descargadas o los servicios instalados." :
             "En Ajustes, busca «Accesibilidad» y abre las aplicaciones o servicios instalados.";
         String message=hint+"\n\nSi Android bloquea el permiso, revisa el aviso de seguridad en la información de Mirrow. Actívalo solo si confías en la app."+
-            "\n\nPara detectar «Saltar», deja YouTube en español al frente, con el teléfono desbloqueado y el video en reproducción. Si el botón no se lee, prueba la lectura visual."+
+            "\n\nPara detectar «Saltar» o «Skip», deja YouTube al frente, con el teléfono desbloqueado y el video en reproducción. Si el botón no se lee, prueba la lectura visual."+
             "\n\n"+Build.MANUFACTURER+" "+Build.MODEL+" · Android "+Build.VERSION.RELEASE;
         new AlertDialog.Builder(this).setTitle("Ayuda para tu teléfono").setMessage(message)
             .setNegativeButton("Cerrar",null)
@@ -233,10 +243,10 @@ public final class ExternalActivity extends Activity {
         status.setText(on ? "Activo" :
             pending ? "Esperando permiso" : "En pausa");
         status.setTextColor(on ? GREEN : ACCENT);
-        info.setText(on ? "Abre YouTube o YouTube Music y reproduce un video. Mirrow pulsará «Saltar» cuando esté disponible." :
+        info.setText(on ? "Abre YouTube o YouTube Music y reproduce un video. Mirrow pulsará «Saltar» o «Skip» cuando esté disponible." :
             pending ? "En Accesibilidad, busca Mirrow y activa su servicio. Pulsa Ayuda si no lo encuentras." :
             !granted ? "La primera vez, Android te pedirá que habilites Mirrow en Accesibilidad." :
-            "Todo listo para detectar «Saltar» en YouTube y YouTube Music.");
+            "Todo listo para detectar «Saltar» o «Skip» en YouTube y YouTube Music.");
         power.setText(on ? "Pausar control externo" : pending ? "Cancelar activación" : "Activar control externo");
         GradientDrawable bg=new GradientDrawable();
         bg.setColor(on || pending ? INK : ACCENT);

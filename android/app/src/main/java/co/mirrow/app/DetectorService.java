@@ -3,6 +3,10 @@ package co.mirrow.app;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.app.KeyguardManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Path;
@@ -30,8 +34,15 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 public final class DetectorService extends AccessibilityService {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Rules rules = new Rules();
-    private static final Pattern AD = Pattern.compile("(?iu)\\b(anuncio|anuncios|patrocinado|publicidad)\\b");
+    private static final Pattern AD = Pattern.compile("(?iu)\\b(anuncios?|patrocinado|publicidad|ads?|advertisements?|sponsored)\\b");
     private SharedPreferences prefs;
+    private MediaVolume volume;
+    private boolean adIndicator, listening;
+    private int visualWindow=-1;
+    private long visualUntil;
+    private final BroadcastReceiver locked = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { stopAudio(); }
+    };
     private TextRecognizer recognizer;
     private long expires, lastRead, lastScan;
     private boolean busy;
@@ -39,6 +50,7 @@ public final class DetectorService extends AccessibilityService {
     private final Runnable scan = this::inspect;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (settings,key) -> {
         if (key == null || "license".equals(key) || "session".equals(key)) expires = License.until(this);
+        if (!enabled() || !settings.getBoolean(MediaVolume.OPT_IN,false)) stopAudio();
         if (!"count".equals(key)) {
             generation++;
             schedule(0);
@@ -47,6 +59,11 @@ public final class DetectorService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         prefs = License.state(this);
+        volume = MediaVolume.forMusic(getSystemService(AudioManager.class));
+        if (!listening) {
+            registerReceiver(locked,new IntentFilter(Intent.ACTION_SCREEN_OFF));
+            listening=true;
+        }
         prefs.registerOnSharedPreferenceChangeListener(listener);
         expires = License.until(this);
         Activation.finish(this);
@@ -60,6 +77,18 @@ public final class DetectorService extends AccessibilityService {
     private void schedule(long delay) {
         main.removeCallbacks(scan);
         if (enabled()) main.postDelayed(scan,delay);
+    }
+
+    private void stopAudio() {
+        visualUntil=0;
+        adIndicator=false;
+        if (volume!=null) volume.update(false);
+    }
+
+    private void updateAudio(int windowId) {
+        boolean visualAd = mode()!=Rules.Capture.NONE && visualWindow==windowId &&
+            SystemClock.elapsedRealtime()<visualUntil;
+        volume.update(enabled() && prefs.getBoolean(MediaVolume.OPT_IN,false) && (adIndicator || visualAd));
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -77,11 +106,14 @@ public final class DetectorService extends AccessibilityService {
     private void inspect() {
         lastScan = SystemClock.elapsedRealtime();
         AccessibilityNodeInfo root = currentWindow();
-        if (root == null) return; // El siguiente evento de YouTube vuelve a iniciar el detector.
+        if (root == null) { stopAudio(); return; }
         schedule(450);
-        if (!getSystemService(AudioManager.class).isMusicActive()) return;
+        if (!getSystemService(AudioManager.class).isMusicActive()) { stopAudio(); return; }
+        adIndicator = false;
         visited = 0;
         AccessibilityNodeInfo direct = search(root, null, 0);
+        if (direct!=null) { adIndicator=true; visualUntil=0; }
+        updateAudio(root.getWindowId());
         if (direct != null) {
             if (busy) generation++;
             click(direct, root.getWindowId());
@@ -100,6 +132,8 @@ public final class DetectorService extends AccessibilityService {
         if (node == null || depth > 36 || ++visited > 550) return null;
         if (node.isVisibleToUser() && Rules.target(node.getPackageName())) {
             CharSequence text = node.getText(), description = node.getContentDescription();
+            if (word==null && !adIndicator && Rules.adIndicator(node.getViewIdResourceName(),text,description))
+                adIndicator=true;
             boolean label = Rules.labelled(text, description);
             if (word == null && label) {
                 AccessibilityNodeInfo button = node;
@@ -308,6 +342,18 @@ public final class DetectorService extends AccessibilityService {
             try {
                 AccessibilityNodeInfo root = frame.current();
                 if (root == null || !task.isSuccessful()) return;
+                boolean adContext=AD.matcher(task.getResult().getText()).find();
+                visualWindow=frame.id;
+                visualUntil=0;
+                for (Text.TextBlock block:task.getResult().getTextBlocks()) {
+                    for (Text.Line line:block.getLines()) {
+                        if (Rules.adIndicator(null,line.getText(),null) ||
+                                (adContext && Rules.matches(line.getText()))) {
+                            visualUntil=SystemClock.elapsedRealtime()+1650;
+                        }
+                    }
+                }
+                updateAudio(frame.id);
                 for (Text.TextBlock block : task.getResult().getTextBlocks()) {
                     for (Text.Line line : block.getLines()) {
                         Rect r = line.getBoundingBox();
@@ -318,8 +364,15 @@ public final class DetectorService extends AccessibilityService {
                                 bounds.left + Math.round(r.right*sx),bounds.top + Math.round(r.bottom*sy));
                         visited = 0;
                         AccessibilityNodeInfo control = search(root, word, 0);
-                        if (control != null) { if (frame.current()!=null) click(control,frame.id); return; }
-                        if (AD.matcher(task.getResult().getText()).find()) {
+                        if (control != null) {
+                            if (frame.current()!=null) {
+                                visualUntil=SystemClock.elapsedRealtime()+1650;
+                                updateAudio(frame.id);
+                                click(control,frame.id);
+                            }
+                            return;
+                        }
+                        if (adContext) {
                             tapPaintedButton(frame,word);
                             return;
                         }
@@ -330,13 +383,14 @@ public final class DetectorService extends AccessibilityService {
         });
     }
 
-    @Override public void onInterrupt() { generation++; main.removeCallbacks(scan); }
+    @Override public void onInterrupt() { generation++; main.removeCallbacks(scan); stopAudio(); }
     @Override public boolean onUnbind(android.content.Intent intent) {
         disconnect();
         return super.onUnbind(intent);
     }
     private void disconnect() {
         onInterrupt();
+        if (listening) { unregisterReceiver(locked); listening=false; }
         ScreenSession.stop(this);
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(listener);
         prefs = null;

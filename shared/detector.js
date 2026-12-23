@@ -2,7 +2,7 @@
 export function isSkipLabel(value) {
   const clean = String(value || "").normalize("NFKC").replace(/[\u200B-\u200F\uFEFF]/g, "")
     .replace(/\s+/g, " ").trim();
-  return /^(?:saltar|omitir)(?: (?:(?:el |los )?anuncios?|publicidad))?$/iu.test(clean);
+  return /^(?:(?:saltar|omitir)(?: (?:(?:el |los )?anuncios?|publicidad))?|skip(?: (?:the )?(?:ads?|advertisements?))?)(?:,? (?:bot[oó]n|button))?$/iu.test(clean);
 }
 
 export function oncePerAppearance(gap = 350) {
@@ -30,7 +30,8 @@ const known = [
 const labels=".ytp-skip-ad-button__text,.ytp-ad-skip-button-text,.ytp-ad-skip-button-modern-text";
 const interactive="button,[role=button]";
 const roots="#movie_player,.html5-video-player,ytm-player,#player,ytd-player,#player-container";
-const advertising=".ad-showing,.ad-interrupting,.ytp-ad-player-overlay,.ytp-ad-player-overlay-layout";
+const adState=".ad-showing,.ad-interrupting";
+const adControls=".ytp-ad-player-overlay,.ytp-ad-player-overlay-layout,.ytp-ad-preview-container,.ytp-ad-duration-remaining,.ytp-ad-skip-button-slot,.ytp-ad-badge,"+known;
 
 function hitPoint(node) {
   if (!node?.isConnected || node.closest("[inert],[hidden],[aria-hidden=true]")) return;
@@ -119,24 +120,74 @@ function press({el,hit}) {
 }
 
 function adPlaying(root) {
-  return !!(root.closest(".ad-showing,.ad-interrupting") || root.matches(advertising) ||
-      [...root.querySelectorAll(advertising)].some(el=>el.getClientRects().length && getComputedStyle(el).visibility==="visible"));
+  if (root.closest(adState) || root.querySelector(adState)) return true;
+  for (const el of root.querySelectorAll(adControls)) {
+    if (!el.offsetWidth || !el.offsetHeight || el.closest("[hidden],[aria-hidden=true]")) continue;
+    if (!el.textContent.trim() && !el.getAttribute("aria-label") && !el.querySelector("canvas")) continue;
+    let visible=true;
+    for (let parent=el;parent && parent!==root;parent=parent.parentElement) {
+      const style=getComputedStyle(parent);
+      if (style.visibility!=="visible" || Number(style.opacity)<0.12) { visible=false; break; }
+    }
+    if (visible) return true;
+  }
+  return false;
+}
+
+// Cada reproductor conserva su nivel original una vez por bloque de anuncios.
+// Al cambiar el volumen a mano, la persona recupera el control inmediatamente.
+export function createAdVolume() {
+  let video, original, applied, overridden=false;
+  function changed() {
+    if (applied!==undefined && Math.abs(video.volume-applied)>0.000001) overridden=true;
+  }
+  function release() {
+    if (!video) return;
+    video.removeEventListener("volumechange",changed);
+    changed();
+    if (!overridden && applied!==undefined) {
+      try { video.volume=original; } catch { /* El dispositivo conserva el control. */ }
+    }
+    video=undefined;
+    applied=undefined;
+  }
+  return {
+    get reduced() { return applied!==undefined && !overridden; },
+    update(next) {
+      if (next && next===video) { changed(); return; }
+      release();
+      if (!next) { overridden=false; return; }
+      video=next;
+      original=video.volume;
+      if (overridden || video.muted || !(original>0 && original<=1)) return;
+      try {
+        video.volume=original*0.2;
+        if (video.volume<original) {
+          applied=video.volume;
+          video.addEventListener("volumechange",changed);
+        }
+      } catch { /* Algunos navegadores móviles solo aceptan volumen físico. */ }
+    }
+  };
 }
 
 // Un intento no es un salto. Un botón que solo se oculta o deja de responder
 // no incrementa el contador. La navegación cancela cualquier intento pendiente.
 export function createScanner() {
   const fire=oncePerAppearance(280);
+  const volume=createAdVolume();
   let pending;
-  return function scan(playing,button,proof=false) {
+  function scan(playing,button,proof=false) {
     const now=performance.now();
     let confirmed=false;
     if (pending && (now-pending.at>1800 || location.href!==pending.url)) pending=null;
-    if (!playing) return false;
+    if (!playing) { volume.update(null); return false; }
     const {video,root}=playing;
+    const ad=adPlaying(root);
+    volume.update(ad || button?.matched || proof ? video : null);
     if (pending && !button) {
       const changed=video!==pending.video || (pending.source && video.currentSrc && pending.source!==video.currentSrc);
-      const exited=pending.ad && !adPlaying(root);
+      const exited=pending.ad && !ad;
       const reset=video.currentTime+1<pending.position;
       if ((changed || exited || reset) && !pending.ending) {
         pending=null;
@@ -144,12 +195,15 @@ export function createScanner() {
       }
     }
     if (fire(!!button,button?.ready && (button.matched || proof),now)) {
-      pending={at:now,url:location.href,ad:adPlaying(root),video,source:video.currentSrc,
+      pending={at:now,url:location.href,ad:root.closest(adState)!=null || !!root.querySelector(adState),video,source:video.currentSrc,
         position:video.currentTime,ending:Number.isFinite(video.duration) && video.duration-video.currentTime<0.75};
       press(button);
     }
     return confirmed;
-  };
+  }
+  scan.release=()=>{ pending=null; volume.update(null); };
+  scan.reduced=()=>volume.reduced;
+  return scan;
 }
 
 export function inspectPlayer() {
@@ -167,7 +221,7 @@ export function watchPlayer({active,report,onClick}) {
   function scan(proof) {
     clearTimeout(timer);
     timer=undefined;
-    if (stopped || !active()) return;
+    if (stopped || !active()) { process.release(); return; }
     const {playing,button}=inspectPlayer();
     const root=playing?.root;
     const scope=root?.parentElement?.closest("ytd-player,ytm-player,#player,#player-container") || root;
@@ -189,14 +243,20 @@ export function watchPlayer({active,report,onClick}) {
     } else report(null,!!playing);
     if (process(playing,button,!!proof && proof===token)) onClick();
   }
-  const events=["playing","pause","ended","visibilitychange","yt-navigate-finish","fullscreenchange"];
+  const events=["playing","pause","ended","visibilitychange","yt-navigate-finish","fullscreenchange","loadeddata","emptied"];
   events.forEach(event=>document.addEventListener(event,queue,true));
+  window.addEventListener("pagehide",process.release);
+  document.addEventListener("yt-navigate-start",process.release);
   const poll=setInterval(queue,340);
   queue();
   return {
     confirm:token=>scan(token),
+    reduced:process.reduced,
     stop() {
       stopped=true;
+      process.release();
+      window.removeEventListener("pagehide",process.release);
+      document.removeEventListener("yt-navigate-start",process.release);
       clearInterval(poll);
       clearTimeout(timer);
       observer.disconnect();

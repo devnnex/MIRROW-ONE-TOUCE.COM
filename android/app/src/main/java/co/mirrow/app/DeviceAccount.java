@@ -182,7 +182,7 @@ final class DeviceAccount {
                     busy=false;
                     if (!java.util.Objects.equals(stored,prefs.getString("session",null))) return;
                     if (!sync && !device.equals(prefs.getString("device",null))) {
-                        changes.remove(Activation.PENDING).remove(Activation.EXPLAINED)
+                        changes.remove(Activation.PENDING).remove(Activation.EXPLAINED).remove(MediaVolume.OPT_IN)
                             .putBoolean("enabled",false).putBoolean("visual",false).putInt("count",0);
                     }
                     changes.apply();
@@ -209,7 +209,7 @@ final class DeviceAccount {
         busy=false;
         prefs.edit().remove("session").remove("device").remove("email").remove("plan").remove("until")
             .remove("state").remove("deadline").remove("verifier").remove("license")
-            .remove(Activation.PENDING).remove(Activation.EXPLAINED).remove("auto_after_login")
+            .remove(Activation.PENDING).remove(Activation.EXPLAINED).remove("auto_after_login").remove(MediaVolume.OPT_IN)
             .putBoolean("enabled",false).putBoolean("visual",false).putInt("count",0).apply();
     }
 

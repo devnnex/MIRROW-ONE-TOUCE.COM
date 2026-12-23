@@ -4,6 +4,7 @@
     <item type="id" name="password"/>
     <item type="id" name="sign_in"/>
     <item type="id" name="external"/>
+    <item type="id" name="external_volume"/>
     <item type="id" name="plans"/>
     <item type="id" name="player"/>
     <bool name="allow_screen_session">false</bool>

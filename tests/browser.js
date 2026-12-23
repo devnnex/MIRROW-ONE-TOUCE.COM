@@ -76,6 +76,60 @@ async function exercise(page) {
   assert.equal(await page.evaluate(()=>errors),0);
 }
 
+async function audioExercise(page,script) {
+  const timer=script ? setInterval(()=>page.evaluate(script).catch(()=>{}),120) : null;
+  const level=expected=>page.waitForFunction(n=>Math.abs(document.querySelector("video").volume-n)<0.00001,
+    expected,{timeout:4500});
+  try {
+    await page.bringToFront();
+    await page.evaluate(()=>{
+      skip.hidden=true;
+      video.muted=false;
+      video.volume=0.8;
+      playing=true;
+    });
+    await page.waitForTimeout(600);
+    await level(0.8);
+    await page.evaluate(()=>document.querySelector("#movie_player").classList.add("ad-showing"));
+    await level(0.16);
+    await page.evaluate(()=>{
+      skip.hidden=false;
+      skip.textContent="Skip ad in 3";
+      skip.setAttribute("aria-label","Skip ad");
+      skip.disabled=false;
+    });
+    await page.waitForTimeout(470);
+    assert.equal(await page.evaluate(()=>hits),0);
+    await page.evaluate(()=>{skip.textContent="Skip ad"});
+    await page.waitForFunction(()=>hits===1,null,{timeout:4000});
+    await page.waitForTimeout(400);
+    await level(0.16);
+    await page.evaluate(()=>{skip.hidden=true});
+    await page.waitForTimeout(420);
+    await level(0.16);
+    await page.evaluate(()=>document.querySelector("#movie_player").classList.remove("ad-showing"));
+    await level(0.8);
+    await page.evaluate(()=>document.querySelector("#movie_player").classList.add("ad-interrupting"));
+    await level(0.16);
+    await page.evaluate(()=>{video.volume=0.55});
+    await page.waitForTimeout(450);
+    await page.evaluate(()=>document.querySelector("#movie_player").classList.remove("ad-interrupting"));
+    await page.waitForTimeout(500);
+    await level(0.55);
+    await page.evaluate(()=>document.querySelector("#movie_player").classList.add("ad-showing"));
+    await level(0.11);
+    await page.evaluate(()=>{playing=false});
+    await level(0.55);
+    await page.evaluate(()=>{playing=true});
+    await level(0.11);
+    await page.evaluate(()=>document.querySelector("#movie_player").classList.remove("ad-showing"));
+    await level(0.55);
+    assert.equal(await page.evaluate(()=>hits),1);
+    assert.equal(await page.evaluate(()=>video.muted),false);
+    console.log("OK · "+(script?"APK":"Extensión")+" · Skip ad, volumen, clic ignorado, pausa, cambio manual y anuncio sin botón");
+  } finally { if (timer) clearInterval(timer); }
+}
+
 async function visual(panel, yt) {
   await yt.evaluate(()=>{
     skip.hidden=true;
@@ -93,10 +147,19 @@ async function visual(panel, yt) {
   await yt.waitForFunction(()=>hits===3,null,{timeout:8500});
   await panel.waitForTimeout(1100);
   assert.equal(await yt.evaluate(()=>hits),3);
+  await yt.evaluate(()=>{
+    skip.hidden=true;
+    const c=raster.getContext("2d");
+    c.clearRect(0,0,115,34);
+    c.fillText("Skip ad",8,26);
+  });
+  await yt.waitForTimeout(850);
+  await yt.evaluate(()=>skip.hidden=false);
+  await yt.waitForFunction(()=>hits===4,null,{timeout:8500});
   await panel.screenshot({path:"test-output/lector.png", fullPage:true});
   await panel.click("#share");
   assert.equal(await panel.evaluate(()=>document.querySelector("#capture").srcObject),null);
-  console.log("OK · Pestaña compartida, OCR sobre texto en canvas, clic único y fin de la captura");
+  console.log("OK · Pestaña compartida, OCR de Saltar y Skip ad sobre canvas, clic único y fin de la captura");
 }
 
 async function popupAndConfirmedSkip(ctx,yt) {
@@ -127,9 +190,9 @@ async function popupAndConfirmedSkip(ctx,yt) {
     skip.hidden=false;
     skip.onclick=()=>{window.hits++;};
   });
-  await yt.waitForFunction(()=>hits===4,null,{timeout:2000});
+  await yt.waitForFunction(()=>hits===5,null,{timeout:2000});
   await yt.waitForTimeout(700);
-  assert.equal(await yt.evaluate(()=>hits),4);
+  assert.equal(await yt.evaluate(()=>hits),5);
   assert.equal(await popup.locator("#count").textContent(),"0");
   await yt.evaluate(()=>{skip.hidden=true;});
   await yt.waitForTimeout(600);
@@ -142,7 +205,7 @@ async function popupAndConfirmedSkip(ctx,yt) {
     };
     skip.hidden=false;
   });
-  await yt.waitForFunction(()=>hits===5,null,{timeout:2000});
+  await yt.waitForFunction(()=>hits===6,null,{timeout:2000});
   await popup.bringToFront();
   await popup.waitForFunction(()=>document.querySelector("#count").textContent==="1",null,{timeout:4500});
   assert.equal(ctx.pages().length,pages);
@@ -182,12 +245,18 @@ async function desktop() {
     console.log("OK · Extensión Chromium, reproducción, botón tapado, cuenta atrás y reaparición");
     await visual(page,yt);
     await popupAndConfirmedSkip(ctx,yt);
+    const audio=await player(ctx,"www");
+    await audioExercise(audio);
+    await audio.evaluate(()=>document.querySelector("#movie_player").classList.add("ad-showing"));
+    await audio.waitForFunction(()=>Math.abs(video.volume-0.11)<0.00001,null,{timeout:4500});
     await page.click("#power");
+    await audio.waitForFunction(()=>Math.abs(video.volume-0.55)<0.00001,null,{timeout:4500});
+    await audio.close();
     await yt.evaluate(()=>{skip.innerText="Saltar";skip.hidden=true});
     await page.waitForTimeout(800);
     await yt.evaluate(()=>skip.hidden=false);
     await page.waitForTimeout(800);
-    assert.equal(await yt.evaluate(()=>hits),5);
+    assert.equal(await yt.evaluate(()=>hits),6);
     await ctx.setOffline(true);
     await page.goto(origin);
     assert.equal(await page.locator("#try").isVisible(), true);
@@ -261,6 +330,9 @@ async function androidPlayer() {
     assert.equal(await page.evaluate(script),false);
     assert.equal(await page.evaluate(()=>hits),0);
     assert.deepEqual(errors,[]);
+    const audio=await player(ctx,"m");
+    await audioExercise(audio,script);
+    await audio.close();
     console.log("OK · Reproductor Android, botón visible, toque único, pausa, reaparición y origen externo");
   } finally {await browser.close()}
 }

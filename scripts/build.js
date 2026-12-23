@@ -46,6 +46,7 @@ if (!pages) Object.assign(dependencies, {
   "ocr/worker.min.js": "node_modules/tesseract.js/dist/worker.min.js",
   "ocr/core.js": "node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js",
   "ocr/spa.traineddata.gz": "node_modules/@tesseract.js-data/spa/4.0.0_best_int/spa.traineddata.gz",
+  "ocr/eng.traineddata.gz": "node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
   "ocr/license.txt": "node_modules/tesseract.js-core/LICENSE"
 });
 for (const [dest, src] of Object.entries(dependencies)) await copyFile(src, output + dest);

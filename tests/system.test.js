@@ -4,16 +4,47 @@ import { createPublicKey, verify, randomBytes, createHash } from "node:crypto";
 import { createApp } from "../server/app.js";
 import { settings, sha256, checkout } from "../server/wompi.js";
 import { addMonths, plans } from "../shared/plans.js";
-import { isSkipLabel, oncePerAppearance } from "../shared/detector.js";
+import { isSkipLabel, oncePerAppearance, createAdVolume } from "../shared/detector.js";
 
 const origin = "http://127.0.0.1:48743";
 const env = { APP_ORIGIN: origin, DATA_DIR: ":memory:", WOMPI_ENV: "test",
   WOMPI_PUBLIC_KEY:"pub_test_fake", WOMPI_PRIVATE_KEY:"prv_test_credential",
   WOMPI_INTEGRITY_SECRET:"test_integrity_dummy", WOMPI_EVENTS_SECRET:"test_events_dummy" };
 
-test("Solo Saltar, sin enlaces, coincidencias parciales ni cuenta atrás",()=>{
-  for (const name of ["SALTAR","  Saltar  anuncio ","Saltar los anuncios","Saltar\u00a0publicidad"]) assert.ok(isSkipLabel(name));
-  for (const name of ["Ir a Saltar","Saltar al contenido","Saltar en 3","Saltar pista","saltarina","",null]) assert.ok(!isSkipLabel(name));
+test("Saltos de anuncios en español e inglés, sin cuenta atrás",()=>{
+  for (const name of ["SALTAR","  Saltar  anuncio ","Saltar los anuncios","Saltar\u00a0publicidad","Omitir anuncio","Skip","SKIP AD","Skip ads, button","Skip advertisement"]) assert.ok(isSkipLabel(name));
+  for (const name of ["Ir a Saltar","Saltar al contenido","Saltar en 3","Saltar pista","saltarina","Skip intro","Skip to next song","Skip in 5","Skip ad in 2","",null]) assert.ok(!isSkipLabel(name));
+});
+
+test("Volumen reducido una sola vez, restauración por video y control manual",()=>{
+  const audio=createAdVolume();
+  const media=volume=>Object.assign(new EventTarget(),{volume,muted:false});
+  const first=media(0.75),second=media(0.4);
+  for (let i=0;i<10;i++) audio.update(first);
+  assert.ok(Math.abs(first.volume-0.15)<1e-8);
+  assert.equal(audio.reduced,true);
+  audio.update(second);
+  assert.equal(first.volume,0.75);
+  assert.ok(Math.abs(second.volume-0.08)<1e-8);
+  second.volume=0.52;
+  second.dispatchEvent(new Event("volumechange"));
+  assert.equal(audio.reduced,false);
+  audio.update(second);
+  audio.update(null);
+  assert.equal(second.volume,0.52);
+  first.muted=true;
+  audio.update(first);
+  assert.equal(first.volume,0.75);
+  audio.update(null);
+  assert.equal(first.muted,true);
+  const silent=media(0);
+  audio.update(silent);
+  audio.update(null);
+  assert.equal(silent.volume,0);
+  const fixed=Object.defineProperty(media(1),"volume",{get:()=>1,set:()=>{throw Error("fixed")}});
+  audio.update(fixed);
+  assert.equal(audio.reduced,false);
+  audio.update(null);
 });
 
 test("Un clic hasta observar una ausencia estable",()=>{
