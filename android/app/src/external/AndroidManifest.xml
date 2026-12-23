@@ -1,5 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" android:maxSdkVersion="29"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
     <application>
@@ -9,15 +8,5 @@
         <service android:name=".ScreenSession" android:exported="false"
             android:enabled="@bool/allow_screen_session" tools:ignore="ForegroundServicePermission"
             android:foregroundServiceType="mediaProjection" android:stopWithTask="true"/>
-        <service
-            android:name=".DetectorService"
-            android:label="Mirrow"
-            android:exported="true"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService"/>
-            </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/detector"/>
-        </service>
     </application>
 </manifest>

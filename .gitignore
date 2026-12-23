@@ -1,4 +1,8 @@
 node_modules/
+iphone/.expo/
+iphone/generated/
+iphone/ios/
+iphone/android/
 dist/
 .env
 .env.*

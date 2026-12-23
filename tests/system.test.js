@@ -108,6 +108,16 @@ test("Android requiere pago aprobado y canje de un solo uso ligado al teléfono"
   await send();
   assert.equal((await call("payment",{id:tx.id})).status,"APPROVED");
   const direct=await call("android/login",credentials);
+  const ios=await call("ios/login",credentials);
+  assert.equal(ios.plus,true);
+  assert.equal(ios.email,direct.email);
+  assert.equal(ios.validUntil,now+300000);
+  assert.equal(ios.until,direct.until);
+  assert.equal(ios.ticket,undefined);
+  assert.equal(db.account(ios.token),null);
+  await call("ios/status",undefined,401,direct.token);
+  await call("android/status",undefined,401,ios.token);
+  assert.equal((await call("ios/status",undefined,200,ios.token)).plus,true);
   assert.equal(direct.plus,true);
   assert.equal(direct.email,credentials.email);
   assert.equal(direct.until,addMonths(now,1));
@@ -136,6 +146,11 @@ test("Android requiere pago aprobado y canje de un solo uso ligado al teléfono"
   tx.status="VOIDED";
   await send();
   const revoked=await call("android/status",undefined,200,session.token);
+  const iosRevoked=await call("ios/status",undefined,200,ios.token);
+  assert.equal(iosRevoked.plus,false);
+  assert.ok(iosRevoked.validUntil<=Date.now());
+  await call("ios/logout",{},200,ios.token);
+  await call("ios/status",undefined,401,ios.token);
   assert.equal((await call("android/status",undefined,200,direct.token)).ticket,null);
   assert.equal(revoked.plus,false);
   assert.equal(revoked.ticket,null);

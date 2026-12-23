@@ -2,7 +2,7 @@
 
 Mirrow reconoce «Saltar», «Omitir», «Skip», «Skip ad» y «Skip ads» durante la reproducción de YouTube o YouTube Music. Pulsa el botón habilitado una vez por aparición. Las cuentas regresivas y «Skip intro» no activan el clic.
 
-En la extensión 1.2.0 y en el reproductor de Mirrow 1.7, la detección de un anuncio baja el [volumen del video](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/volume) al 20 % del nivel previo. El ajuste termina cuando desaparecen las señales del anuncio o se detiene el detector. Si cambias el volumen, se respeta tu ajuste. Los videos silenciados continúan en silencio. El navegador puede impedir el cambio de volumen, en particular en dispositivos móviles.
+La extensión y Android bajan el [volumen del video](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/volume) al 20 % del nivel previo en los navegadores que lo permiten. En iPhone la beta activa los saltos y el volumen se controla con los botones físicos. El ajuste termina cuando desaparecen las señales del anuncio o se detiene el detector. Si cambias el volumen, se respeta tu ajuste. Los videos silenciados continúan en silencio. El navegador puede impedir el cambio de volumen, en particular en dispositivos móviles.
 
 ## Descarga de Mirrow para Android
 
@@ -28,32 +28,26 @@ La dirección 127.0.0.1 apunta al dispositivo donde se abre. El teléfono no alc
 
 ## Android dentro de Mirrow
 
-1. Instala el APK firmado en Android 9 o posterior. Si ya utilizabas la beta firmada, elige **Actualizar**. Al descargar el instalador fuera de una tienda, Android puede solicitar una confirmación de seguridad. Comprueba siempre el origen de la descarga.
-2. Si tu plan está vigente, inicia sesión en la app con el correo y la contraseña de la compra. Si ya estás conectado, verás **Miembro Plus**, tu plan y la fecha de vencimiento. Para registrarte o comprar, usa **Crear cuenta o elegir un plan** en el navegador y vuelve con **Continuar en la app**.
-3. Pulsa **Activar Mirrow** y elige un video público en el reproductor integrado. El mismo botón activa la reducción del volumen del anuncio, la pulsación de «Saltar» o «Skip» y la restauración del volumen. **Volumen bajo** aparece solo si el reproductor logró reducirlo. El contador aumenta al confirmar un salto. Puedes pausar las tres funciones sin detener el video. Al salir del reproductor, Mirrow deja de analizarlo.
+1. Instala el APK firmado en Android 9 o posterior. Si ya utilizabas la beta firmada, elige **Actualizar**. Descargado fuera de una tienda, Android puede pedir permiso de instalación y mostrar su aviso de seguridad.
+2. Inicia sesión con el correo de tu cuenta y un plan Plus vigente. En **Mi perfil** verás la membresía y su fecha de vencimiento.
+3. El botón circular controla Mirrow. Si eliges **Solo en Mirrow**, puedes activar y pausar el reproductor integrado sin ir a Ajustes. Al abrir **YouTube**, el mismo estado activa los saltos y reduce/restaura el volumen multimedia. Si eliges además la app oficial de YouTube o YouTube Music, Android solicita Accesibilidad al inicio; debes autorizarla en Ajustes una vez. Después el botón la pausa y reanuda sin mandarte otra vez a Ajustes, salvo que desactives el servicio en el sistema.
 
-El reproductor usa [Android System WebView](https://developer.android.com/develop/ui/views/layout/webapps/webview) y necesita una versión actualizada con acceso a Internet. No requiere Accesibilidad ni permiso para compartir pantalla. Se admiten las páginas HTTPS de YouTube y una página de consentimiento. El detector verifica el origen, la reproducción y la visibilidad del botón. No hay puente desde la página a las credenciales de la app. YouTube gestiona las búsquedas y la reproducción. Algunos videos requieren entrar en Google, una función que [Google limita en vistas web integradas](https://developers.google.com/identity/siwg/best-practices). Los controles dibujados sin texto o cubiertos pueden impedir la detección.
+Android exige ese permiso del sistema para actuar dentro de otra app. El APK declara el servicio con acceso limitado a controles de YouTube y YouTube Music. No solicita captura de pantalla, no toma imágenes, no realiza gestos ni abre otras apps para controlarlas. El aviso de Play Protect puede aparecer al instalar un APK externo; los permisos del sistema no se pueden ocultar ni evitar. El reproductor de Mirrow sigue disponible si no autorizas Accesibilidad.
 
-La app envía el inicio de sesión por HTTPS a Mirrow y conserva una sesión de consulta del plan cifrada con Android Keystore. La contraseña no se almacena en la app. Un plan vigente permite recibir una licencia de hasta 24 horas, sin superar el vencimiento del plan ni de la sesión. Los controles del navegador y el pago de Wompi conservan su propio flujo de autorización.
+El reproductor integrado muestra páginas HTTPS de YouTube y un aviso de consentimiento. YouTube gestiona la búsqueda y la reproducción. Algunos videos pueden pedir inicio de sesión, que Google limita en vistas web integradas. Si el botón de salto está cubierto, dibujado como imagen o aún deshabilitado, puede no detectarse. El contador solo aumenta después de observar la salida del anuncio o un cambio claro del video.
 
-## Privacidad de la app de Android
+La app manda el inicio de sesión por HTTPS a Mirrow y conserva la sesión cifrada con Android Keystore. No guarda la contraseña. El permiso de licencia caduca como máximo a las 24 horas y nunca después del vencimiento del plan o la sesión. El botón se desactiva al vencer el servicio.
 
-El APK público solo declara `android.permission.INTERNET`. La versión 1.7 funciona dentro de Mirrow. No incluye servicios de Accesibilidad, captura de pantalla, reconocimiento de imágenes, control de otras aplicaciones ni cambios de volumen del teléfono. El instalador usa la misma firma que la beta anterior. Actualizar conserva la cuenta y descarta las opciones del antiguo control externo.
+## Prueba de iPhone con Expo Go
 
-La pantalla de cuenta bloquea capturas y rechaza toques que lleguen a los campos y botones a través de superposiciones. El pago ocurre en el navegador, separado del reproductor. Al volver a la app se comprueban la ruta del enlace, el código de un solo uso, el estado local y el plazo de la solicitud. La clave de intercambio no se envía al navegador.
+La versión de prueba es una app de Mirrow con YouTube dentro de un WebView. El botón de encendido controla el reproductor incluido; no controla la app oficial de YouTube. iOS no permite que una app externa pulse botones en otra app.
 
-Mantén Google Play Protect activo. [Google explica las alertas de posible fraude financiero](https://developers.google.com/android/play-protect/warning-dev-guidance) asociadas a permisos sensibles en instalaciones desde Internet. Si el sistema bloquea la instalación, detén el proceso y conserva el texto del aviso para su revisión.
+1. Instala gratuitamente [Expo Go desde App Store](https://apps.apple.com/co/app/expo-go/id982107779). Requiere iOS 16.4 o posterior.
+2. En Windows haz doble clic en **Iniciar Mirrow en iPhone.cmd**. La primera vez instala las dependencias; luego abre el servidor de prueba local.
+3. Conecta el iPhone y el computador a la misma red Wi-Fi. Escanea en Expo Go el QR que aparece en Windows. Deja el computador y la consola abiertos mientras pruebas.
+4. Inicia sesión con tu cuenta Mirrow de prueba y abre **YouTube** desde Mirrow. Usa el botón para pausar o reanudar la detección.
 
-El código de la integración con las apps externas de YouTube y YouTube Music se conserva en la variante de desarrollo `external`. Esa variante usa permisos del sistema y ML Kit, exige consentimiento y queda fuera de la descarga pública. Las variantes `debug` y `release` usan exclusivamente el reproductor integrado.
-
-Las pruebas de Robolectric cubren los niveles de API 28 a 37, incluido el acceso, el vencimiento y la apertura del reproductor. Las pruebas de navegador simulan anuncios, botones y cambios de audio. Sigue pendiente la verificación con anuncios reales en teléfonos físicos.
-
-## Navegadores móviles
-
-- **iPhone**. Abre Mirrow en Safari e instala [Userscripts](https://apps.apple.com/app/id1463298887). Sigue la guía del panel para importar `/mirrow.user.js`. Abre el panel en una pestaña de Safari y usa YouTube web en ese mismo navegador. iOS aísla las apps y no permite a Mirrow pulsar controles dentro de la app nativa de YouTube. [Aislamiento de aplicaciones en iOS](https://support.apple.com/guide/security/security-of-runtime-process-sec15bfe098e/web).
-- **Android web**. En Firefox instala [Violentmonkey](https://addons.mozilla.org/firefox/addon/violentmonkey/), abre el script y acepta la instalación. El panel ofrece esa ruta en **Usar en Firefox para Android**.
-- Una PWA instalada puede tener almacenamiento y permisos separados. Para los scripts móviles, entra a Mirrow desde el navegador donde instalaste el gestor. No se promete reproducción con el teléfono bloqueado. [Compatibilidad móvil de captura de pantalla](https://caniuse.com/mdn-api_mediadevices_getdisplaymedia).
-
+La prueba no requiere cuenta de Expo ni pago al programa de Apple Developer. iOS no permite modificar el volumen del reproductor desde la app, así que en iPhone ajusta el audio con los botones físicos. El computador debe permanecer encendido y accesible por la red; no es una instalación permanente. La publicación directa como app de iPhone requiere herramientas y firma de Apple.
 ## Precios y pagos
 
 Los valores se definen en `shared/plans.js`. El mensual vale $20.000 COP. El anual cuesta $180.000 COP en un solo pago, equivalente a $15.000 al mes. Ahorro del 25 % frente a 12 mensualidades. No hay cobros recurrentes. El precio de referencia observado para [YouTube Premium individual en la web de Colombia](https://www.youtube.com/premium?gl=CO&hl=es-419) fue $23.900 COP el 22 de diciembre de 2026. No se aplica a promociones ni a Premium Lite, que era más económico. Los precios de referencia se deben revisar antes de publicar.

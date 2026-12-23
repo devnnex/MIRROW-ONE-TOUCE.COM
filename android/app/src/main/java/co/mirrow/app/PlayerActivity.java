@@ -49,6 +49,7 @@ public final class PlayerActivity extends Activity {
     private int count;
     private final SharedPreferences.OnSharedPreferenceChangeListener changed=(s,key)->{
         if (key==null || "session".equals(key) || "license".equals(key)) validatePlan();
+        if (Activation.MASTER.equals(key)) { paused=!Activation.active(prefs); update(); }
     };
 
     static boolean allowed(Uri uri,boolean consent) {
@@ -71,7 +72,7 @@ public final class PlayerActivity extends Activity {
         prefs=License.state(this);
         if (!validatePlan()) return;
         account=new DeviceAccount(this,ignored->{ if (visible) validatePlan(); });
-        if (state!=null) paused=state.getBoolean("paused");
+        paused=!Activation.active(prefs);
         frame=new FrameLayout(this);
         MainActivity.insets(frame);
         content=new LinearLayout(this);
@@ -87,7 +88,15 @@ public final class PlayerActivity extends Activity {
         summary.setGravity(Gravity.CENTER);
         summary.setTextSize(14);
         bar.addView(summary,new LinearLayout.LayoutParams(0,-2,1));
-        toggle=control("",v->{ paused=!paused; update(); });
+        toggle=control("",v->{
+            if (!validatePlan()) return;
+            if (Activation.active(prefs)) Activation.pause(this);
+            else if (!prefs.getBoolean(Activation.INTERNAL_ONLY,false) && Activation.connected(this))
+                Activation.enable(this);
+            else Activation.integrated(this,prefs.getBoolean(Activation.INTERNAL_ONLY,false));
+            paused=!Activation.active(prefs);
+            update();
+        });
         toggle.setId(R.id.player_toggle);
         bar.addView(toggle);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -207,7 +216,7 @@ public final class PlayerActivity extends Activity {
 
     private void update() {
         if (paused || failed) releaseAudio();
-        toggle.setText(paused ? "Reanudar" : "Pausar");
+        toggle.setText(paused ? "Activar" : "Pausar");
         toggle.setVisibility(failed ? View.INVISIBLE : View.VISIBLE);
         showStatus();
         main.removeCallbacks(poll);
@@ -226,7 +235,7 @@ public final class PlayerActivity extends Activity {
             JSONObject state=new JSONObject(result);
             boolean skipped=state.getBoolean("skipped"), lower=state.getBoolean("reduced");
             if (!skipped && lower==reduced) return;
-            if (skipped) count++;
+            if (skipped) { count++; Activation.confirmed(this); }
             reduced=lower;
             showStatus();
         } catch (JSONException invalid) { /* La página pudo cambiar durante la consulta. */ }
@@ -295,6 +304,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (isFinishing() || !validatePlan()) return;
+        paused=!Activation.active(prefs);
         visible=true;
         prefs.registerOnSharedPreferenceChangeListener(changed);
         if (player!=null && !failed) player.onResume();
@@ -308,10 +318,6 @@ public final class PlayerActivity extends Activity {
         main.removeCallbacksAndMessages(null);
         if (player!=null) player.onPause();
         super.onPause();
-    }
-    @Override protected void onSaveInstanceState(Bundle out) {
-        out.putBoolean("paused",paused);
-        super.onSaveInstanceState(out);
     }
     @Override public void onBackPressed() {
         if (full!=null) hideFull();

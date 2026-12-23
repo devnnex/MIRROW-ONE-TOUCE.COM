@@ -31,19 +31,81 @@ public class CompatibilityTest {
     }
 
     @Test @Config(shadows=ActivePlan.class)
-    public void oneTapUsesPrivatePlayerWithoutSettings() {
+    public void integratedOnlyNeverRequiresSettingsAndHonorsPause() {
         try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity app=controller.get();
-            TextView power=app.findViewById(R.id.activate);
-            assertEquals("Activar Mirrow",power.getText().toString());
-            assertNull(shadowOf(app).getNextStartedActivity());
+            View power=app.findViewById(R.id.activate);
+            assertEquals("Activar Mirrow",power.getContentDescription());
+            assertFalse(power.isActivated());
             assertTrue(power.performClick());
+            ShadowAlertDialog.getLatestAlertDialog().getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertTrue(power.isActivated());
+            assertTrue(Activation.active(License.state(app)));
+            assertFalse(License.state(app).getBoolean("enabled",false));
+            assertTrue(power.performClick());
+            assertFalse(power.isActivated());
+            assertTrue(power.performClick());
+            assertTrue(power.isActivated());
+            assertNull(shadowOf(app).getNextStartedActivity());
+            assertTrue(app.findViewById(R.id.open_player).performClick());
             Intent player=shadowOf(app).getNextStartedActivity();
             assertEquals(PlayerActivity.class.getName(),player.getComponent().getClassName());
-            power.performClick();
+            assertTrue(Activation.active(License.state(app)));
+        }
+    }
+
+    private void permission(MainActivity app,boolean granted) {
+        var manager=app.getSystemService(android.view.accessibility.AccessibilityManager.class);
+        var service=new android.accessibilityservice.AccessibilityServiceInfo();
+        var info=new android.content.pm.ResolveInfo();
+        info.serviceInfo=new android.content.pm.ServiceInfo();
+        info.serviceInfo.packageName=app.getPackageName();
+        info.serviceInfo.name=DetectorService.class.getName();
+        org.robolectric.util.ReflectionHelpers.setField(service,"mResolveInfo",info);
+        shadowOf(manager).setEnabledAccessibilityServiceList(granted ? java.util.List.of(service) : java.util.List.of());
+    }
+
+    @Test @Config(shadows=ActivePlan.class)
+    public void oneGrantCombinedToggleAndProfile() {
+        try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity app=controller.get();
+            var prefs=License.state(app);
+            View power=app.findViewById(R.id.activate);
+            assertTrue(power.performClick());
+            ShadowAlertDialog.getLatestAlertDialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+            shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertEquals(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS,shadowOf(app).getNextStartedActivity().getAction());
+            assertTrue(Activation.waiting(app));
+            controller.pause();
+            permission(app,true);
+            controller.resume();
+            assertTrue(power.isActivated());
+            assertTrue(prefs.getBoolean("enabled",false));
+            assertTrue(prefs.getBoolean(MediaVolume.OPT_IN,false));
+            assertFalse(Activation.waiting(app));
+            assertTrue(power.performClick());
+            assertFalse(power.isActivated());
+            assertFalse(prefs.getBoolean("enabled",true));
+            assertFalse(prefs.getBoolean(MediaVolume.OPT_IN,true));
+            controller.pause().resume();
+            assertTrue(power.performClick());
+            assertTrue(power.isActivated());
+            assertTrue(prefs.getBoolean(MediaVolume.OPT_IN,false));
             assertNull(shadowOf(app).getNextStartedActivity());
-            assertNull(ShadowAlertDialog.getLatestAlertDialog());
-            assertFalse(License.state(app).getBoolean("enabled",false));
+            Activation.confirmed(app);
+            prefs.edit().putString("email","m@example.org").putString("plan","mensual")
+                .putLong("until",System.currentTimeMillis()+9999999).apply();
+            controller.pause().resume();
+            assertEquals("1",((TextView)app.findViewById(R.id.confirmed_count)).getText());
+            assertTrue(app.findViewById(R.id.profile).performClick());
+            String profile=visibleText(ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView());
+            assertTrue(profile.contains("Miembro Plus") && profile.contains("m@example.org") && profile.contains("Vence el"));
+            ShadowAlertDialog.getLatestAlertDialog().dismiss();
+            controller.pause();
+            permission(app,false);
+            controller.resume();
+            assertTrue(((TextView)app.findViewById(R.id.detector_state)).getText().toString().contains("Solo aquí"));
         }
     }
 
@@ -56,6 +118,7 @@ public class CompatibilityTest {
 
     @Test @Config(shadows=ActivePlan.class)
     public void activePlayerOpensMobileYouTube() {
+        Activation.integrated(org.robolectric.RuntimeEnvironment.getApplication(),true);
         ShadowWebView.setCurrentWebViewPackage(new android.content.pm.PackageInfo());
         try (var controller=Robolectric.buildActivity(PlayerActivity.class).setup()) {
             PlayerActivity app=controller.get();
@@ -77,6 +140,7 @@ public class CompatibilityTest {
             app.receiveStatus("{\"skipped\":false,\"reduced\":true}");
             assertTrue(app.findViewById(R.id.player_toggle).performClick());
             assertEquals("En pausa",status.getText().toString());
+            assertFalse(Activation.active(License.state(app)));
             assertTrue(app.findViewById(R.id.player_toggle).performClick());
             assertEquals("1 salto",status.getText().toString());
             assertNull(shadowOf(app).getNextStartedActivity());

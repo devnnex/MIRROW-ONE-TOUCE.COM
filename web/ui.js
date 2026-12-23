@@ -65,17 +65,28 @@ const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platfor
 export const device = apple ? "iphone" : /Android/.test(navigator.userAgent) ? "android" : "pc";
 
 const androidGuide = `
-  <p>En Android 9 o posterior puedes ver videos dentro de Mirrow sin compartir pantalla ni activar Accesibilidad.</p>
+  <p>En Android 9 o posterior, el botón activa los saltos y baja el volumen del anuncio. Al salir del anuncio, recupera tu volumen si no lo cambiaste.</p>
   <ol>
     <li>Descarga la app. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b> o <b>Actualizar</b>.</li>
     <li>Abre Mirrow e inicia sesión con el correo de tu compra. Si ya estás conectado, verás tu plan Plus.</li>
-    <li>Toca <b>Activar Mirrow</b> y elige un video en la app. Mirrow baja el volumen, pulsa «Saltar» o «Skip» cuando se habilita y recupera el volumen al terminar el anuncio.</li>
+    <li>Toca <b>Activar Mirrow</b>. Elige <b>Solo en Mirrow</b> para el reproductor incorporado o activa Accesibilidad si también quieres controlar la app de YouTube. Después del primer permiso, el botón no volverá a Ajustes.</li>
   </ol>
   <p>¿Aún no tienes Plus? Toca <b>Crear cuenta o elegir un plan</b>. Completa el pago de prueba en el navegador y elige <b>Continuar en la app</b>.</p>
   <details><summary>¿Qué permisos necesita Mirrow?</summary>
-    <p>El APK solo necesita acceso a Internet. Funciona dentro de Mirrow y ajusta únicamente el audio del video. No puede leer la pantalla de otras apps ni controlar la app independiente de YouTube.</p>
-    <p>Los pagos se realizan en el navegador con Wompi. Mantén Play Protect activo. Si el teléfono bloquea la instalación, detente y revisa el aviso.</p>
+    <p>«Solo en Mirrow» funciona con acceso a Internet. Para la app independiente de YouTube, Android solicita Accesibilidad una sola vez. Mirrow busca botones solo en YouTube y YouTube Music; no toma capturas.</p>
+    <p>El volumen externo es el nivel multimedia del teléfono. Los pagos se realizan en el navegador con Wompi y Mirrow no solicita datos de tarjeta. Play Protect puede mostrar un aviso de Accesibilidad al instalar fuera de una tienda.</p>
   </details>`;
+
+const iphoneGuide = `
+  <p>La beta para iPhone reproduce YouTube dentro de Mirrow y activa «Saltar» y «Skip» con el botón principal.</p>
+  <ol>
+    <li>Instala <b>Expo Go</b> gratis desde App Store. Requiere iOS 16.4 o posterior.</li>
+    <li>En tu computadora, abre el proyecto Mirrow y ejecuta <b>Iniciar Mirrow en iPhone.cmd</b>. El iPhone y la computadora deben estar en la misma red Wi-Fi.</li>
+    <li>Conecta el iPhone y el computador a la misma red Wi-Fi y escanea el código QR con Expo Go. No necesitas cuenta de Expo.</li>
+    <li>En Mirrow, inicia sesión con el correo de tu cuenta Plus. El botón activa los saltos dentro del reproductor.</li>
+  </ol>
+  <p>Los saltos funcionan en el video de Mirrow. iOS no permite cambiar el nivel del reproductor desde JavaScript. Ajusta el audio con los botones físicos del iPhone.</p>
+  <p>La beta no necesita una membresía de pago de Apple. Requiere iniciar el servidor desde la computadora para usar el código QR.</p>`;
 
 async function nativeAndroid() {
   modal("YouTube en Android", `<p>Consultando la activación…</p>`);
@@ -112,8 +123,7 @@ export function setup(platform = device, browserOnly = false) {
 function installationGuide(platform) {
   const guides = {
     android: androidGuide,
-    iphone: `<p>En iPhone, Mirrow funciona con YouTube en Safari y la extensión Userscripts. No puede pulsar botones dentro de la app de YouTube.</p>
-      <p>Inicia sesión en Safari y abre el panel para conectar el complemento.</p>`,
+    iphone: iphoneGuide,
     pc: `<p>En el computador, Mirrow usa un complemento para Chrome o Edge. Se instala desde el panel de tu cuenta.</p>
       <p>Entra con tu correo y abre la opción Conectar en el panel de Mirrow.</p>`
   };
@@ -129,6 +139,13 @@ function installationGuide(platform) {
     download.querySelector("span").textContent = "Descargar Mirrow";
     download.setAttribute("aria-label", "Descargar Mirrow para Android");
     $("#modal-content").append(download);
+  } else if (platform==="iphone") {
+    const button=document.createElement("a");
+    button.className="btn primary";
+    button.href="https://apps.apple.com/co/app/expo-go/id982107779";
+    button.target="_blank"; button.rel="noopener";
+    button.textContent="Descargar Expo Go gratis";
+    $("#modal-content").append(button);
   } else {
     const button = document.createElement("a");
     button.className = "btn primary";
@@ -140,6 +157,7 @@ function installationGuide(platform) {
 
 function setupApp(platform, browserOnly) {
   if (platform === "android" && !browserOnly) return nativeAndroid();
+  if (platform==="iphone") return installationGuide(platform);
   const pc = platform === "pc";
   const ios = platform === "iphone";
   const manager = ios ? '<a target="_blank" rel="noopener" href="https://apps.apple.com/app/id1463298887">Userscripts</a>' :
@@ -189,7 +207,7 @@ export function navigation() {
   document.addEventListener("keydown", e => { if (e.key === "Escape") toggle(false); });
   document.querySelectorAll("[data-device]").forEach(b => b.onclick = () => setup(b.dataset.device));
   $("#privacy-btn").onclick = () => modal("Privacidad", import.meta.env.PAGES ?
-    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>El servidor de Mirrow gestiona tu correo, tu sesión y el estado del plan. Wompi procesa el pago de prueba.</p><p>El reproductor de Android carga YouTube web. YouTube recibe tus búsquedas y reproducciones. Mirrow detecta el botón localmente sin capturar la pantalla. Solo el control de la app externa usa Accesibilidad y permite la lectura visual opcional en el teléfono.</p>" : `
+    "<p>La demo funciona en tu navegador sin pedir permisos de pantalla ni datos de pago.</p><p>El servidor de Mirrow gestiona tu correo, tu sesión y el estado del plan. Wompi procesa el pago de prueba.</p><p>El reproductor de Android puede usar Accesibilidad para leer solo los botones de YouTube y YouTube Music. No hace capturas ni gestos. El reproductor integrado de Android y la beta de iPhone no solicitan permiso de pantalla. YouTube recibe las búsquedas y reproducciones del video que elijas. En iPhone el volumen se ajusta con los botones físicos.</p>" : `
     <p>La detección y la lectura opcional de pantalla se procesan en tu navegador o en el complemento Android. Mirrow no sube ni almacena capturas o títulos de videos.</p>
     <p>El complemento conserva en tu dispositivo la activación, el número de saltos y la hora del último clic.</p>
     <p>Si creas una cuenta, el servidor guarda tu correo, la contraseña protegida con scrypt y las referencias y estados de tus pagos. Una cookie de sesión permite reconocerte durante 30 días.</p>
@@ -198,7 +216,7 @@ export function navigation() {
     <h3>¿Qué puede saltar?</h3><p>Mirrow reconoce «Saltar», «Omitir» y «Skip» en los controles del reproductor. Si el anuncio no permite saltarlo, espera a que termine.</p>
     <h3>¿Qué pasa con el volumen?</h3><p>En los reproductores compatibles, Mirrow deja el volumen del anuncio al 20 % del nivel anterior. Si lo cambias, conserva tu ajuste. Algunos navegadores móviles solo permiten cambiarlo con los botones del dispositivo.</p>
     <h3>¿Debo compartir pantalla?</h3><p>El reproductor de Mirrow en Android detecta el botón directamente, sin permisos de pantalla. En Chrome o Edge de escritorio puedes añadir lectura visual al compartir la pestaña.</p>
-    <h3>¿Funciona con la app de YouTube?</h3><p>En Android la opción de control externo requiere Accesibilidad. Dentro de Mirrow puedes ver videos públicos con YouTube web. En iPhone necesitas Safari con Userscripts. Mirrow es independiente de YouTube y Google.</p>
+    <h3>¿Funciona con la app de YouTube?</h3><p>En Android, concede Accesibilidad una vez para controlarla. El reproductor integrado también funciona sin ese permiso. En iPhone los saltos trabajan en el reproductor de Mirrow. El audio de iPhone se ajusta con los botones del dispositivo.</p>
     ${import.meta.env.PAGES ?
       "<h3>¿Cómo pruebo la demo?</h3><p>Pulsa Probar demo y observa cómo desaparece el botón Saltar. La simulación funciona sin instalar nada.</p>" :
       "<h3>¿Cómo renuevo?</h3><p>Vuelve a elegir un plan con la misma cuenta. El tiempo nuevo se suma al que te quede. No hay cargos automáticos.</p>"}

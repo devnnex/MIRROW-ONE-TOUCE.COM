@@ -11,14 +11,14 @@ android {
         applicationId "co.mirrow.app"
         minSdk 28
         targetSdk 35
-        versionCode 8
-        versionName "1.7.0-beta.1"
+        versionCode 9
+        versionName "1.8.0-beta.1"
         for (def field in ["SITE", "ENVIRONMENT", "PUBLIC_KEY"]) {
             buildConfigField "String", field, groovy.json.JsonOutput.toJson(activation.getProperty(field))
         }
     }
     buildFeatures { buildConfig true }
-    // El control de otras apps se conserva para desarrollo, fuera del APK público.
+    // La captura y el reconocimiento de imágenes quedan fuera del APK público.
     buildTypes {
         external {
             initWith debug

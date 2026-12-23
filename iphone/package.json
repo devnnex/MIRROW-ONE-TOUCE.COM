@@ -1,0 +1,19 @@
+{
+  "name": "mirrow-iphone",
+  "version": "1.8.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "prepare-player": "node ../scripts/iphone-player.js",
+    "start": "npm run prepare-player && expo start --lan --go",
+    "verify": "npm run prepare-player && expo export --platform ios --output-dir ../dist/iphone --clear"
+  },
+  "dependencies": {
+    "expo": "~58.1.5",
+    "expo-secure-store": "~58.0.4",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1"
+  }
+}

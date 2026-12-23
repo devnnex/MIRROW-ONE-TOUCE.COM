@@ -1,0 +1,47 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:drawableStart="@drawable/panel_mark" android:drawablePadding="10dp"
+            android:gravity="center_vertical" android:text="@string/brand" android:textSize="24sp"
+            android:letterSpacing="-0.04" android:textStyle="bold" android:textColor="#1D1C1A"/>
+        <TextView android:id="@+id/detector_state" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:paddingHorizontal="13dp" android:paddingVertical="7dp"
+            android:textSize="14sp" android:textStyle="bold" android:accessibilityLiveRegion="polite"/>
+    </LinearLayout>
+
+    <ImageButton android:id="@id/activate" android:layout_width="136dp" android:layout_height="136dp"
+        android:layout_gravity="center_horizontal" android:layout_marginTop="38dp" android:padding="0dp"
+        android:contentDescription="@string/power_label" android:src="@drawable/power"
+        android:foreground="?android:attr/selectableItemBackgroundBorderless"
+        android:scaleType="center" android:filterTouchesWhenObscured="true"/>
+
+    <TextView android:id="@+id/detector_title" style="@style/PanelValue" android:layout_marginTop="24dp"
+        android:letterSpacing="-0.03" android:textSize="25sp"/>
+    <TextView android:id="@+id/detector_hint" style="@style/PanelCaption" android:layout_marginTop="9dp"
+        android:paddingHorizontal="10dp" android:lineSpacingExtra="3dp" android:textSize="16sp"/>
+    <LinearLayout android:id="@+id/skip_stats" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="26dp" android:orientation="horizontal"
+        android:paddingHorizontal="6dp" android:paddingVertical="18dp" android:baselineAligned="false">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1.12" android:layout_height="wrap_content"
+            android:gravity="center" android:orientation="vertical">
+            <TextView style="@style/PanelCaption" android:text="@string/confirmed"/>
+            <TextView android:id="@+id/confirmed_count" style="@style/PanelValue"/>
+        </LinearLayout>
+        <View android:layout_width="1dp" android:layout_height="match_parent" android:background="#DFDAD3"/>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:gravity="center" android:orientation="vertical">
+            <TextView style="@style/PanelCaption" android:text="@string/last_skip"/>
+            <TextView android:id="@+id/last_skip_time" style="@style/PanelValue"/>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/profile" style="@style/PanelLink" android:gravity="start|center_vertical"
+            android:textColor="#605D59"/>
+        <TextView android:id="@+id/open_player" style="@style/PanelLink" android:gravity="end|center_vertical"
+            android:text="@string/open_player" android:contentDescription="@string/player_description"
+            android:textStyle="bold" android:textColor="#C93708"/>
+    </LinearLayout>
+</LinearLayout>

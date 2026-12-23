@@ -362,7 +362,7 @@ async function androidPlayer() {
     await auto.evaluate(()=>window[Symbol.for("co.mirrow.skip")].release());
     assert.equal(await auto.evaluate(()=>video.volume),0.65);
     await auto.close();
-    console.log("OK · Reproductor Android, botón visible, toque único, pausa, reaparición y origen externo");
+    console.log("OK · Reproductor Android/iPhone, salto, volumen compatible, pausa, reaparición y origen externo");
   } finally {await browser.close()}
 }
 try {

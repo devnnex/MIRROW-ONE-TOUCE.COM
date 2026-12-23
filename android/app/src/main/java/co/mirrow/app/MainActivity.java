@@ -25,7 +25,9 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private LinearLayout column;
     private ScrollView scroll;
-    private TextView message, detail, membership;
+    private TextView message;
+    private DetectorPanel panel;
+    private AlertDialog profile;
     private EditText email,password;
     private Button action;
     private DeviceAccount account;
@@ -34,7 +36,7 @@ public final class MainActivity extends Activity {
     private final Runnable check=()->{ refresh(); account.sync(); };
     private final Runnable redraw=this::refresh;
     private final SharedPreferences.OnSharedPreferenceChangeListener updated=(s,k)->{
-        if (visible && !"count".equals(k)) {
+        if (visible) {
             scroll.removeCallbacks(redraw);
             scroll.post(redraw);
         }
@@ -76,51 +78,40 @@ public final class MainActivity extends Activity {
     private void refresh() {
         long now=System.currentTimeMillis(), remaining=License.until(this)-now;
         boolean plus=remaining>0;
-        String next=plus ? "plus" : prefs.contains("session") ? "plan" : "login";
+        String next=plus || prefs.contains("session") ? "member" : "login";
         if (!next.equals(screen)) {
             if (password!=null) {
                 password.setText("");
                 getSystemService(InputMethodManager.class).hideSoftInputFromWindow(password.getWindowToken(),0);
             }
             email=null; password=null;
+            if (panel!=null) { panel.close(); panel=null; }
+            if (profile!=null) profile.dismiss();
             screen=next;
             column.removeAllViews();
             scroll.scrollTo(0,0);
-            TextView brand=text("Mirrow",24,INK,true,0);
-            android.graphics.drawable.Drawable logo=getDrawable(R.drawable.mark);
-            logo.setBounds(0,0,dp(34),dp(34));
-            brand.setCompoundDrawables(logo,null,null,null);
-            brand.setCompoundDrawablePadding(dp(10));
-            brand.setGravity(Gravity.CENTER_VERTICAL);
-            if ("login".equals(screen)) loginScreen();
-            else memberScreen(plus);
+            if ("login".equals(screen)) {
+                TextView brand=text("Mirrow",24,INK,true,0);
+                android.graphics.drawable.Drawable logo=getDrawable(R.drawable.mark);
+                logo.setBounds(0,0,dp(34),dp(34));
+                brand.setCompoundDrawables(logo,null,null,null);
+                brand.setCompoundDrawablePadding(dp(10));
+                brand.setGravity(Gravity.CENTER_VERTICAL);
+                loginScreen();
+            } else panel=new DetectorPanel(this,column);
             message=text("",15,ACCENT,false,10);
             message.setVisibility(View.GONE);
             message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         }
-        if ("login".equals(screen)) {
+        if (panel==null) {
             action.setEnabled(!account.busy());
             action.setText(account.busy() ? "Conectando…" : "Iniciar sesión");
-        } else {
-            long until=prefs.getLong("until",0);
-            String date=DateFormat.getDateInstance(DateFormat.LONG).format(new Date(until));
-            boolean stale=until>now && !plus;
-            String line=plus ? "Plan "+prefs.getString("plan","")+" · Vence el "+date :
-                stale ? "Conéctate para validar tu plan." : until>0 ? "Tu plan venció el "+date : "Tu cuenta aún no tiene un plan activo.";
-            membership.setText(prefs.getString("email","")+"\n"+line);
-            if (plus) {
-                action.setEnabled(true);
-            } else {
-                detail.setText(stale ? "Tu plan necesita una verificación. Revisa tu conexión a Internet." :
-                    "Si acabas de pagar, actualiza tu plan para comprobar la aprobación de Wompi.");
-                action.setText(account.busy() ? "Verificando…" : "Actualizar mi plan");
-                action.setEnabled(!account.busy());
-                findViewById(R.id.plans).setVisibility(stale ? View.GONE : View.VISIBLE);
-            }
-        }
+        } else if (visible) panel.resume();
+        else panel.update();
         PlaybackMode.refresh(this,prefs,plus);
         scroll.removeCallbacks(check);
         if (plus && visible) scroll.postDelayed(check,Math.min(remaining,900000L));
+        if (profile!=null && profile.isShowing()) profile.setMessage(profileInfo());
     }
 
     private void loginScreen() {
@@ -153,49 +144,59 @@ public final class MainActivity extends Activity {
         refresh();
     }
 
-    private void memberScreen(boolean plus) {
-        TextView badge=text(plus ? "Miembro Plus" : "Mi cuenta",15,plus ? GREEN : GRAY,true,46);
-        badge.setBackground(shape(plus ? 0xffe6f4eb : 0xfff1eeeb,22));
-        badge.setPadding(dp(15),dp(7),dp(15),dp(7));
-        badge.getLayoutParams().width=LinearLayout.LayoutParams.WRAP_CONTENT;
-        text(plus ? "Todo listo" : "Tu plan",34,INK,true,18);
-        detail=text(plus ? "Abre YouTube aquí y elige un video. Mirrow baja el volumen del anuncio, pulsa «Saltar» o «Skip» cuando aparece y restaura el volumen al terminar." : "",17,GRAY,false,8);
-        if (plus) {
-            action=primary("Activar Mirrow",R.id.activate,v->{
-                if (!v.isEnabled()) return;
-                if (License.until(this)>System.currentTimeMillis()) {
-                    v.setEnabled(false);
-                    startActivity(new Intent(this,PlayerActivity.class));
-                }
-                else { refresh(); account.sync(); }
-            });
-            text("Solo en Mirrow · Sin permisos adicionales",14,GREEN,false,10).setGravity(Gravity.CENTER);
-        } else {
-            action=primary("Actualizar mi plan",R.id.activate,v->{
-                message.setVisibility(View.GONE);
-                account.sync(); refresh();
-            });
-            link("Ver planes y pagar",R.id.plans,v->purchase());
-        }
-        membership=text("",15,GRAY,false,34);
-        membership.setBackground(shape(0xfff2efea,18));
-        membership.setPadding(dp(16),dp(14),dp(16),dp(14));
-        link("Mi cuenta",View.NO_ID,v->options());
-        if ("test".equals(BuildConfig.ENVIRONMENT)) text("Prueba de Wompi · Sin cobros reales",13,GRAY,false,10);
+    private String profileInfo() {
+        long until=prefs.getLong("until",0), now=System.currentTimeMillis();
+        DateFormat fmt=DateFormat.getDateTimeInstance(DateFormat.LONG,DateFormat.SHORT,new java.util.Locale("es","CO"));
+        String plan=prefs.getString("plan","");
+        String status=License.until(this)>now ? "Miembro Plus · Plan "+plan+"\nVence el "+fmt.format(new Date(until))
+            : until>now ? "Conéctate a Internet para verificar tu plan."
+            : until>0 ? "Tu plan venció el "+fmt.format(new Date(until)) : "Sin plan activo";
+        return prefs.getString("email","")+"\n\n"+status+
+            ("test".equals(BuildConfig.ENVIRONMENT) ? "\n\nPrueba de Wompi · Sin cobros reales" : "");
     }
 
-    private void options() {
-        new AlertDialog.Builder(this).setTitle("Mi cuenta")
-            .setItems(new String[]{"Actualizar mi plan","Cerrar sesión"},(d,i)->{
-                if (i==0) { account.sync(); refresh(); }
-                else new AlertDialog.Builder(this).setTitle("¿Cerrar sesión?")
-                    .setMessage("Mirrow dejará de detectar saltos en este teléfono.")
-                    .setNegativeButton("Cancelar",null)
-                    .setPositiveButton("Cerrar sesión",(dialog,which)->{
-                        account.logout();
-                        PlayerActivity.clearBrowserData();
-                    }).show();
-            }).show();
+    void planOptions() {
+        new AlertDialog.Builder(this).setTitle("Mi membresía").setMessage(profileInfo())
+            .setPositiveButton("Actualizar",(d,i)->{account.sync();refresh();})
+            .setNegativeButton("Cerrar",null)
+            .setNeutralButton("Ver planes",(d,i)->purchase()).show();
+    }
+
+    void options() {
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Mi perfil").setMessage(profileInfo())
+            .setPositiveButton("Cerrar",null)
+            .setNegativeButton("Cerrar sesión",(d,i)->new AlertDialog.Builder(this).setTitle("¿Cerrar sesión?")
+                .setMessage("Se pausará Mirrow y se eliminarán los datos locales de esta cuenta.")
+                .setNegativeButton("Cancelar",null)
+                .setPositiveButton("Cerrar sesión",(confirm,which)->{
+                    Activation.pause(this);
+                    account.logout();
+                    PlayerActivity.clearBrowserData();
+                }).show());
+        LinearLayout actions=new LinearLayout(this);
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.setPadding(dp(20),dp(6),dp(20),0);
+        if (License.until(this)>System.currentTimeMillis()) {
+            boolean both=Activation.connected(this) && !prefs.getBoolean(Activation.INTERNAL_ONLY,false);
+            profileAction(actions,both ? "Usar solo el reproductor integrado" : "Activar también en la app de YouTube",v->{
+                profile.dismiss();
+                if (panel==null) return;
+                if (!both) panel.requestExternal();
+                else if (Activation.active(prefs)) Activation.integrated(this,true);
+                else prefs.edit().putBoolean(Activation.INTERNAL_ONLY,true).apply();
+                refresh();
+            });
+        } else profileAction(actions,"Ver planes",v->{profile.dismiss();purchase();});
+        profileAction(actions,"Actualizar mi plan",v->{ account.sync();refresh(); });
+        profile=dialog.setView(actions).show();
+    }
+
+    private void profileAction(LinearLayout parent,String title,View.OnClickListener tap) {
+        Button button=new Button(this,null,android.R.attr.borderlessButtonStyle);
+        button.setText(title); button.setAllCaps(false); button.setTextSize(16);
+        button.setTextColor(ACCENT); button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setFilterTouchesWhenObscured(true); button.setMinHeight(dp(48));
+        button.setOnClickListener(tap); parent.addView(button,-1,-2);
     }
 
     private void purchase() {
@@ -224,10 +225,17 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause() {
         visible=false;
+        if (panel!=null) panel.pause();
         prefs.unregisterOnSharedPreferenceChangeListener(updated);
         scroll.removeCallbacks(check);
         scroll.removeCallbacks(redraw);
         super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        if (panel!=null) panel.close();
+        if (profile!=null) profile.dismiss();
+        super.onDestroy();
     }
 
     private void notice(String value) { message.setText(value); message.setVisibility(View.VISIBLE); }
