@@ -11,13 +11,22 @@ android {
         applicationId "co.mirrow.app"
         minSdk 28
         targetSdk 35
-        versionCode 7
-        versionName "1.6.0-beta.1"
+        versionCode 8
+        versionName "1.7.0-beta.1"
         for (def field in ["SITE", "ENVIRONMENT", "PUBLIC_KEY"]) {
             buildConfigField "String", field, groovy.json.JsonOutput.toJson(activation.getProperty(field))
         }
     }
     buildFeatures { buildConfig true }
+    // El control de otras apps se conserva para desarrollo, fuera del APK público.
+    buildTypes {
+        external {
+            initWith debug
+            matchingFallbacks = ['debug']
+        }
+    }
+    sourceSets.debug.java.srcDir("src/standard/java")
+    sourceSets.release.java.srcDir("src/standard/java")
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir("generated/mirrow"))
     testOptions {
         unitTests.includeAndroidResources = true
@@ -42,7 +51,7 @@ def bundlePlayer = tasks.register('bundlePlayer', Exec) {
 }
 tasks.named("preBuild").configure { dependsOn(bundlePlayer) }
 dependencies {
-    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    externalImplementation 'com.google.mlkit:text-recognition:16.0.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.18.1'
 }

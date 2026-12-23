@@ -24,6 +24,8 @@ import android.widget.*;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 // El detector vive solo en esta pantalla. No hay puente de JavaScript hacia
 // Android, comunicación de credenciales ni permisos de captura.
@@ -35,7 +37,7 @@ public final class PlayerActivity extends Activity {
     private DeviceAccount account;
     private SharedPreferences prefs;
     private long until;
-    private boolean visible,paused,failed,scanning;
+    private boolean visible,paused,failed,scanning,reduced;
     private String script;
     private WebView player;
     private TextView toggle,summary;
@@ -81,10 +83,12 @@ public final class PlayerActivity extends Activity {
         content.addView(bar,-1,-2);
         bar.addView(control("‹  Mirrow",v->finish()));
         summary=new TextView(this);
+        summary.setId(R.id.player_status);
         summary.setGravity(Gravity.CENTER);
         summary.setTextSize(14);
         bar.addView(summary,new LinearLayout.LayoutParams(0,-2,1));
         toggle=control("",v->{ paused=!paused; update(); });
+        toggle.setId(R.id.player_toggle);
         bar.addView(toggle);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
         content.addView(progress,-1,dp(3));
@@ -127,6 +131,8 @@ public final class PlayerActivity extends Activity {
             options.setJavaScriptEnabled(true);
             options.setMediaPlaybackRequiresUserGesture(true);
             CookieManager.getInstance().setAcceptThirdPartyCookies(player,false);
+            player.setDownloadListener((url,agent,disposition,mime,bytes)->
+                Toast.makeText(this,"Las descargas están desactivadas en el reproductor.",Toast.LENGTH_SHORT).show());
             player.setWebViewClient(new WebViewClient(){
                 @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     if (!request.isForMainFrame()) return false;
@@ -156,6 +162,14 @@ public final class PlayerActivity extends Activity {
                 }
             });
             player.setWebChromeClient(new WebChromeClient(){
+                @Override public void onPermissionRequest(android.webkit.PermissionRequest request) {
+                    request.deny();
+                }
+                @Override public boolean onShowFileChooser(WebView view,
+                        android.webkit.ValueCallback<Uri[]> callback,FileChooserParams params) {
+                    callback.onReceiveValue(null);
+                    return true;
+                }
                 @Override public void onProgressChanged(WebView view,int value) {
                     progress.setProgress(value);
                     if (value==100) progress.setVisibility(View.INVISIBLE);
@@ -195,10 +209,27 @@ public final class PlayerActivity extends Activity {
         if (paused || failed) releaseAudio();
         toggle.setText(paused ? "Reanudar" : "Pausar");
         toggle.setVisibility(failed ? View.INVISIBLE : View.VISIBLE);
-        summary.setText(failed ? "" : paused ? "En pausa" : count>0 ? "Activo · "+count : "Activo");
-        summary.setTextColor(paused ? MainActivity.GRAY : MainActivity.GREEN);
+        showStatus();
         main.removeCallbacks(poll);
         if (visible && !paused && !failed && player!=null) main.post(poll);
+    }
+
+    private void showStatus() {
+        String active=count==0 ? "Activo" : count==1 ? "1 salto" : count+" saltos";
+        summary.setText(failed ? "" : paused ? "En pausa" : reduced ? "Volumen bajo" : active);
+        summary.setTextColor(paused ? MainActivity.GRAY : MainActivity.GREEN);
+    }
+
+    void receiveStatus(String result) {
+        if (result==null || result.length()>100) return;
+        try {
+            JSONObject state=new JSONObject(result);
+            boolean skipped=state.getBoolean("skipped"), lower=state.getBoolean("reduced");
+            if (!skipped && lower==reduced) return;
+            if (skipped) count++;
+            reduced=lower;
+            showStatus();
+        } catch (JSONException invalid) { /* La página pudo cambiar durante la consulta. */ }
     }
 
     private boolean validatePlan() {
@@ -227,16 +258,15 @@ public final class PlayerActivity extends Activity {
             WebView current=player;
             scanning=true;
             current.evaluateJavascript(script,result->{
-                if ("true".equals(result) && current==player && visible && !paused && !isFinishing()) {
-                    count++;
-                    summary.setText("Activo · "+count);
-                }
+                if (scanning && current==player && visible && !paused && !failed && !isFinishing())
+                    receiveStatus(result);
             });
         } else releaseAudio();
         main.postDelayed(poll,220);
     }
 
     private void releaseAudio() {
+        if (reduced) { reduced=false; showStatus(); }
         if (!scanning || player==null) return;
         scanning=false;
         String url=player.getUrl();

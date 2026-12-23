@@ -1,16 +1,8 @@
 package co.mirrow.app;
 
-import android.accessibilityservice.AccessibilityServiceInfo;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ResolveInfo;
-import android.content.pm.ServiceInfo;
-import android.graphics.Rect;
 import android.os.Build;
-import android.os.Looper;
-import android.provider.Settings;
-import android.view.accessibility.AccessibilityManager;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -23,7 +15,6 @@ import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowWebView;
-import org.robolectric.util.ReflectionHelpers;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -40,45 +31,6 @@ public class CompatibilityTest {
     }
 
     @Test @Config(shadows=ActivePlan.class)
-    public void grantOnceThenToggle() {
-        try (var controller=Robolectric.buildActivity(ExternalActivity.class).setup()) {
-            ExternalActivity app=controller.get();
-            android.widget.CheckBox volume=app.findViewById(R.id.external_volume);
-            assertFalse(volume.isChecked());
-            volume.performClick();
-            assertTrue(License.state(app).getBoolean(MediaVolume.OPT_IN,false));
-            volume.performClick();
-            assertFalse(License.state(app).getBoolean(MediaVolume.OPT_IN,true));
-            TextView power=app.findViewById(R.id.activate);
-            assertTrue(power.performClick());
-            AlertDialog prompt=ShadowAlertDialog.getLatestAlertDialog();
-            assertNotNull(prompt);
-            assertTrue(prompt.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
-            shadowOf(Looper.getMainLooper()).idle();
-            Intent settings=shadowOf(app).getNextStartedActivity();
-            assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS,settings.getAction());
-            assertTrue(Activation.waiting(app));
-            assertFalse(License.state(app).getBoolean("enabled",false));
-            controller.pause();
-            AccessibilityManager manager=app.getSystemService(AccessibilityManager.class);
-            AccessibilityServiceInfo service=new AccessibilityServiceInfo();
-            ResolveInfo info=new ResolveInfo();
-            info.serviceInfo=new ServiceInfo();
-            info.serviceInfo.packageName=app.getPackageName();
-            ReflectionHelpers.setField(service,"mResolveInfo",info);
-            shadowOf(manager).setEnabledAccessibilityServiceList(java.util.List.of(service));
-            controller.resume();
-            assertFalse(Activation.waiting(app));
-            assertEquals("Pausar control externo",power.getText().toString());
-            power.performClick();
-            assertFalse(License.state(app).getBoolean("enabled",false));
-            power.performClick();
-            assertTrue(License.state(app).getBoolean("enabled",false));
-            assertNull(shadowOf(app).getNextStartedActivity());
-        }
-    }
-
-    @Test @Config(shadows=ActivePlan.class)
     public void oneTapUsesPrivatePlayerWithoutSettings() {
         try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity app=controller.get();
@@ -88,11 +40,10 @@ public class CompatibilityTest {
             assertTrue(power.performClick());
             Intent player=shadowOf(app).getNextStartedActivity();
             assertEquals(PlayerActivity.class.getName(),player.getComponent().getClassName());
+            power.performClick();
             assertNull(shadowOf(app).getNextStartedActivity());
             assertNull(ShadowAlertDialog.getLatestAlertDialog());
-            assertFalse(Activation.waiting(app));
             assertFalse(License.state(app).getBoolean("enabled",false));
-            assertFalse(ScreenSession.running());
         }
     }
 
@@ -114,9 +65,21 @@ public class CompatibilityTest {
             assertTrue(web.getSettings().getJavaScriptEnabled());
             assertFalse(web.getSettings().getAllowFileAccess());
             assertFalse(web.getSettings().getAllowContentAccess());
+            assertEquals(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW,web.getSettings().getMixedContentMode());
+            assertFalse(web.getSettings().getJavaScriptCanOpenWindowsAutomatically());
+            TextView status=app.findViewById(R.id.player_status);
+            assertEquals("Activo",status.getText().toString());
+            app.receiveStatus("{\"skipped\":false,\"reduced\":true}");
+            assertEquals("Volumen bajo",status.getText().toString());
+            app.receiveStatus("true");
+            app.receiveStatus("{\"skipped\":true,\"reduced\":false}");
+            assertEquals("1 salto",status.getText().toString());
+            app.receiveStatus("{\"skipped\":false,\"reduced\":true}");
+            assertTrue(app.findViewById(R.id.player_toggle).performClick());
+            assertEquals("En pausa",status.getText().toString());
+            assertTrue(app.findViewById(R.id.player_toggle).performClick());
+            assertEquals("1 salto",status.getText().toString());
             assertNull(shadowOf(app).getNextStartedActivity());
-            assertFalse(ScreenSession.running());
-            assertFalse(Activation.waiting(app));
         }
     }
 
@@ -152,6 +115,12 @@ public class CompatibilityTest {
             assertNull(app.findViewById(R.id.activate));
             assertNotNull(app.findViewById(R.id.email));
             assertNotNull(app.findViewById(R.id.password));
+            assertTrue((app.getWindow().getAttributes().flags & android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0);
+            for (int id:new int[]{R.id.password,R.id.email,R.id.sign_in,R.id.plans}) {
+                assertTrue(app.findViewById(id).getFilterTouchesWhenObscured());
+            }
+            assertFalse(app.findViewById(R.id.password).isSaveEnabled());
+            assertFalse(app.findViewById(R.id.email).isSaveEnabled());
             assertTrue(app.findViewById(R.id.sign_in).performClick());
             assertNull(shadowOf(app).getNextStartedActivity());
             assertTrue(app.findViewById(R.id.plans).performClick());
@@ -162,33 +131,30 @@ public class CompatibilityTest {
             assertEquals(43,browser.getData().getQueryParameter("challenge").length());
             assertEquals(License.state(app).getString("state",null),browser.getData().getQueryParameter("state"));
             assertNull(browser.getData().getQueryParameter("verifier"));
-            assertFalse(Activation.waiting(app));
         }
     }
 
-    @Test public void permissionAloneCannotGrantPlus() {
+    @Test public void rejectsUnexpectedPaymentReturns() throws Exception {
         try (var controller=Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity app=controller.get();
-            assertEquals(Build.VERSION.SDK_INT==29,app.getResources().getBoolean(R.bool.allow_screen_session));
-            Activation.request(app,true);
-            assertTrue(Activation.waiting(app));
-            assertEquals(Build.VERSION.SDK_INT>=30,License.state(app).getBoolean("visual",false));
-            Activation.finish(app);
-            assertFalse(License.state(app).getBoolean("enabled",false));
-            Activation.pause(app);
-            assertFalse(Activation.waiting(app));
-            assertFalse(ScreenSession.running());
+            android.content.SharedPreferences prefs=License.state(app);
+            DeviceAccount account=new DeviceAccount(app,message->{});
+            String state=account.purchase().getData().getQueryParameter("state");
+            String verifier=prefs.getString("verifier",null);
+            assertNotNull(verifier);
+            String base="co.mirrow.app://cuenta/volver?code="+"a".repeat(43)+"&state=";
+            for (String url:new String[]{base+"wrong",base+state+"#link",base+state+"&state="+state,
+                    base+state+"&code=other",base.replace("cuenta","%63uenta")+state,
+                    base.replace("volver","%76olver")+state,"co.mirrow.app:opaque"}) {
+                account.handle(android.net.Uri.parse(url));
+                assertFalse(account.busy());
+                assertEquals(verifier,prefs.getString("verifier",null));
+                assertFalse(prefs.contains("session"));
+            }
+            prefs.edit().putLong("deadline",System.currentTimeMillis()-100).apply();
+            account.handle(android.net.Uri.parse(base+state));
+            assertFalse(account.busy());
+            assertFalse(prefs.contains("session"));
         }
-    }
-
-    @Test public void systemBarsAndFloatingOverlays() {
-        Rect screen=new Rect(0,0,1080,2400);
-        assertTrue(DetectorService.removeBar(screen,new Rect(0,0,1080,80),200));
-        assertTrue(DetectorService.removeBar(screen,new Rect(0,2340,1080,2400),200));
-        assertEquals(new Rect(0,80,1080,2340),screen);
-        assertFalse(DetectorService.removeBar(screen,new Rect(15,600,1050,680),200));
-        assertFalse(DetectorService.removeBar(screen,new Rect(0,80,1080,1100),200));
-        assertTrue(DetectorService.removeBar(screen,new Rect(980,0,1080,2400),200));
-        assertEquals(new Rect(0,80,980,2340),screen);
     }
 }

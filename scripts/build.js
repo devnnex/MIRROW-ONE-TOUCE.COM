@@ -31,10 +31,13 @@ await mkdir(pages ? output : output + "ocr", { recursive: true });
 if (pages) await publishAndroid(output);
 const template = await readFile("index.html", "utf8");
 const target = pages ? "pages" : "app";
+const apkSize = release.bytes < 1_000_000
+  ? Math.ceil(release.bytes / 1_000) + " KB"
+  : (release.bytes / 1_000_000).toLocaleString("es-CO", { maximumFractionDigits: 1 }) + " MB";
 const html = template.replace(/<!-- (app|pages) -->([\s\S]*?)<!-- end -->/g,
   (_, section, content) => section === target ? content : "")
   .replace("{{service}}", release.site)
-  .replace("{{apkSize}}", (release.bytes / 1_000_000).toLocaleString("es-CO", { maximumFractionDigits: 1 }));
+  .replace("{{apkSize}}", apkSize);
 await writeFile(output + "index.html", html);
 const dependencies = {
   "mark.svg": "assets/mark.svg", "android.svg": "assets/android.svg", "main.css": "web/main.css",

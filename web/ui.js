@@ -69,13 +69,12 @@ const androidGuide = `
   <ol>
     <li>Descarga la app. En <b>Descargas</b>, abre <b>Mirrow-Android.apk</b> y toca <b>Instalar</b> o <b>Actualizar</b>.</li>
     <li>Abre Mirrow e inicia sesión con el correo de tu compra. Si ya estás conectado, verás tu plan Plus.</li>
-    <li>Toca <b>Activar Mirrow</b>. Busca un video en el reproductor de la app y dale play.</li>
+    <li>Toca <b>Activar Mirrow</b> y elige un video en la app. Mirrow baja el volumen, pulsa «Saltar» o «Skip» cuando se habilita y recupera el volumen al terminar el anuncio.</li>
   </ol>
   <p>¿Aún no tienes Plus? Toca <b>Crear cuenta o elegir un plan</b>. Completa el pago de prueba en el navegador y elige <b>Continuar en la app</b>.</p>
-  <details><summary>¿Y si uso la app externa de YouTube?</summary>
-    <p>Solo para ese modo, toca <b>Usar la app externa de YouTube</b> y revisa el permiso de Accesibilidad. Si tu teléfono lo restringe, puedes seguir viendo videos públicos dentro de Mirrow.</p>
-    <p>La opción <b>Bajar volumen en anuncios</b> cambia temporalmente el volumen multimedia de todo el teléfono. Dentro de Mirrow el ajuste se aplica automáticamente al video.</p>
-    <p>En ese modo la lectura visual es opcional. Android 10 pide compartir pantalla por sesión. En Android 11 a 13 el sistema entrega la pantalla completa y se analiza el área de YouTube. Desde Android 14 se solicita solo su ventana. Las imágenes se procesan en el teléfono.</p>
+  <details><summary>¿Qué permisos necesita Mirrow?</summary>
+    <p>El APK solo necesita acceso a Internet. Funciona dentro de Mirrow y ajusta únicamente el audio del video. No puede leer la pantalla de otras apps ni controlar la app independiente de YouTube.</p>
+    <p>Los pagos se realizan en el navegador con Wompi. Mantén Play Protect activo. Si el teléfono bloquea la instalación, detente y revisa el aviso.</p>
   </details>`;
 
 async function nativeAndroid() {

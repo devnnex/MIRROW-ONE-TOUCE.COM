@@ -2,7 +2,7 @@
 
 Mirrow reconoce «Saltar», «Omitir», «Skip», «Skip ad» y «Skip ads» durante la reproducción de YouTube o YouTube Music. Pulsa el botón habilitado una vez por aparición. Las cuentas regresivas y «Skip intro» no activan el clic.
 
-En la extensión 1.2.0 y en el reproductor de Mirrow 1.6, la detección de un anuncio baja el [volumen del video](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/volume) al 20 % del nivel previo. El ajuste termina cuando desaparecen las señales del anuncio o se detiene el detector. Si cambias el volumen, se respeta tu ajuste. Los videos silenciados continúan en silencio. El navegador puede impedir el cambio de volumen, en particular en dispositivos móviles.
+En la extensión 1.2.0 y en el reproductor de Mirrow 1.7, la detección de un anuncio baja el [volumen del video](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/volume) al 20 % del nivel previo. El ajuste termina cuando desaparecen las señales del anuncio o se detiene el detector. Si cambias el volumen, se respeta tu ajuste. Los videos silenciados continúan en silencio. El navegador puede impedir el cambio de volumen, en particular en dispositivos móviles.
 
 ## Descarga de Mirrow para Android
 
@@ -30,31 +30,23 @@ La dirección 127.0.0.1 apunta al dispositivo donde se abre. El teléfono no alc
 
 1. Instala el APK firmado en Android 9 o posterior. Si ya utilizabas la beta firmada, elige **Actualizar**. Al descargar el instalador fuera de una tienda, Android puede solicitar una confirmación de seguridad. Comprueba siempre el origen de la descarga.
 2. Si tu plan está vigente, inicia sesión en la app con el correo y la contraseña de la compra. Si ya estás conectado, verás **Miembro Plus**, tu plan y la fecha de vencimiento. Para registrarte o comprar, usa **Crear cuenta o elegir un plan** en el navegador y vuelve con **Continuar en la app**.
-3. Pulsa **Activar Mirrow** y elige un video público en YouTube web. Puedes pausar los saltos sin interrumpir el video o volver a tu cuenta con el botón **Mirrow**. Al salir de la vista de video se detiene la detección interna.
+3. Pulsa **Activar Mirrow** y elige un video público en el reproductor integrado. El mismo botón activa la reducción del volumen del anuncio, la pulsación de «Saltar» o «Skip» y la restauración del volumen. **Volumen bajo** aparece solo si el reproductor logró reducirlo. El contador aumenta al confirmar un salto. Puedes pausar las tres funciones sin detener el video. Al salir del reproductor, Mirrow deja de analizarlo.
 
 El reproductor usa [Android System WebView](https://developer.android.com/develop/ui/views/layout/webapps/webview) y necesita una versión actualizada con acceso a Internet. No requiere Accesibilidad ni permiso para compartir pantalla. Se admiten las páginas HTTPS de YouTube y una página de consentimiento. El detector verifica el origen, la reproducción y la visibilidad del botón. No hay puente desde la página a las credenciales de la app. YouTube gestiona las búsquedas y la reproducción. Algunos videos requieren entrar en Google, una función que [Google limita en vistas web integradas](https://developers.google.com/identity/siwg/best-practices). Los controles dibujados sin texto o cubiertos pueden impedir la detección.
 
 La app envía el inicio de sesión por HTTPS a Mirrow y conserva una sesión de consulta del plan cifrada con Android Keystore. La contraseña no se almacena en la app. Un plan vigente permite recibir una licencia de hasta 24 horas, sin superar el vencimiento del plan ni de la sesión. Los controles del navegador y el pago de Wompi conservan su propio flujo de autorización.
 
-## Control opcional de la app externa
+## Privacidad de la app de Android
 
-En este modo, activa **Bajar volumen en anuncios** si quieres que Mirrow ajuste el volumen. Android [comparte el volumen multimedia entre las aplicaciones](https://developer.android.com/media/platform/output), por lo que esta opción se inicia desactivada. Se usa el paso más cercano al 20 % que siga siendo audible. Se omite la restauración si el nivel o la salida han cambiado. Un dispositivo con volumen fijo puede impedir el ajuste. Si Android termina el proceso durante el anuncio, puede ser necesario recuperar el volumen manualmente.
+El APK público solo declara `android.permission.INTERNET`. La versión 1.7 funciona dentro de Mirrow. No incluye servicios de Accesibilidad, captura de pantalla, reconocimiento de imágenes, control de otras aplicaciones ni cambios de volumen del teléfono. El instalador usa la misma firma que la beta anterior. Actualizar conserva la cuenta y descarta las opciones del antiguo control externo.
 
-Para automatizar la app independiente de YouTube o YouTube Music elige **Usar la app externa de YouTube** y **Activar control externo**. Revisa el aviso antes de confirmar el permiso de [Accesibilidad](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService). Mirrow espera cinco minutos mientras vuelves de Ajustes. Usa **Pausar control externo** para detenerlo. Si tenías el modo externo activo en la versión anterior, puedes pausarlo desde ese mismo menú.
+La pantalla de cuenta bloquea capturas y rechaza toques que lleguen a los campos y botones a través de superposiciones. El pago ocurre en el navegador, separado del reproductor. Al volver a la app se comprueban la ruta del enlace, el código de un solo uso, el estado local y el plazo de la solicitud. La clave de intercambio no se envía al navegador.
 
-Si Honor o Redmi restringen el acceso, consulta la [guía de Google sobre ajustes restringidos](https://support.google.com/android/answer/12623953?hl=es). El reproductor de Mirrow seguirá disponible. La detección externa comprueba la ventana activa, el bloqueo y la señal de audio de Android. Esa señal es global y puede fallar si el video se reproduce en silencio. En Android 9 solo se leen botones accesibles.
+Mantén Google Play Protect activo. [Google explica las alertas de posible fraude financiero](https://developers.google.com/android/play-protect/warning-dev-guidance) asociadas a permisos sensibles en instalaciones desde Internet. Si el sistema bloquea la instalación, detén el proceso y conserva el texto del aviso para su revisión.
 
-### Lectura visual opcional
+El código de la integración con las apps externas de YouTube y YouTube Music se conserva en la variante de desarrollo `external`. Esa variante usa permisos del sistema y ML Kit, exige consentimiento y queda fuera de la descarga pública. Las variantes `debug` y `release` usan exclusivamente el reproductor integrado.
 
-| Versión | Cuando falta la etiqueta del botón |
-| --- | --- |
-| Android 10 | Con Mirrow activo, toca **Añadir lectura visual** y autoriza [compartir pantalla](https://developer.android.com/media/grow/media-projection) por sesión. La notificación permite detenerla. Se cierra al apagar la pantalla o pausar Mirrow. |
-| Android 11 a 13 | Si eliges **Con lectura visual**, Android entrega una captura de la pantalla completa. Mirrow recorta la zona de YouTube antes del reconocimiento. |
-| Android 14 en adelante | Con lectura visual, Mirrow solicita una captura de la ventana de YouTube. |
-
-[ML Kit incluido en el APK](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) reconoce el texto en memoria. Las imágenes no se almacenan ni se transmiten. Si falta la etiqueta, Mirrow busca un botón en la posición del texto. Para el toque por coordenadas exige dos lecturas estables en la zona derecha, contexto publicitario y una nueva comprobación de la ventana. Puede haber falsos positivos. Las superposiciones, una ventana protegida o una interfaz diferente pueden impedir la lectura.
-
-Las pruebas de Robolectric cubren el acceso a la cuenta, la apertura del reproductor, el vencimiento y el modo externo en los niveles de API 28 a 37. Sigue pendiente probar la detección sobre anuncios reales en teléfonos físicos. Si tu APK anterior era de depuración y tiene otra firma, Android pedirá quitar esa versión para instalar la beta firmada.
+Las pruebas de Robolectric cubren los niveles de API 28 a 37, incluido el acceso, el vencimiento y la apertura del reproductor. Las pruebas de navegador simulan anuncios, botones y cambios de audio. Sigue pendiente la verificación con anuncios reales en teléfonos físicos.
 
 ## Navegadores móviles
 
@@ -116,7 +108,7 @@ node scripts/package-android.js
 
 La configuración incorpora el origen, el ambiente y la clave pública de la instalación al APK. Para generar un APK de distribución hay que compilar y firmar la variante release y pasar su ruta a `node scripts/package-android.js`. Reinicia Mirrow después de empaquetarlo. Cambiar el origen, el entorno o la clave de firma implica recompilar los clientes. El APK no contiene credenciales de pago.
 
-Para actualizar la descarga pública, aumenta `versionCode` y `versionName`, ejecuta `gradle -p android :app:testReleaseUnitTest :app:assembleRelease` y [firma el APK](https://developer.android.com/studio/publish/app-signing) con la misma clave de lanzamiento. Verifica la firma con `apksigner verify --verbose --print-certs`. Conserva una copia privada de la clave y sus credenciales. Publica el archivo firmado como `Mirrow-Android.apk` en una nueva versión de GitHub Releases y actualiza el dominio, entorno, clave pública, etiqueta, tamaño en bytes y SHA-256 en `android/release.json`. Ejecuta `npm run test:pages` antes de subir los cambios.
+Para actualizar la descarga pública, aumenta `versionCode` y `versionName`, ejecuta `gradle -p android :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease` y [firma el APK](https://developer.android.com/studio/publish/app-signing) con la misma clave de lanzamiento. Verifica la firma con `apksigner verify --verbose --print-certs`. Conserva una copia privada de la clave y sus credenciales. Publica el archivo firmado como `Mirrow-Android.apk` en una nueva versión de GitHub Releases y actualiza el dominio, entorno, clave pública, etiqueta, tamaño en bytes y SHA-256 en `android/release.json`. Ejecuta `npm run test:pages` antes de subir los cambios.
 
 ## Alcance de esta entrega
 

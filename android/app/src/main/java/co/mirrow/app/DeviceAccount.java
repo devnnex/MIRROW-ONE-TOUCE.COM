@@ -90,17 +90,19 @@ final class DeviceAccount {
     }
 
     void handle(Uri uri) {
-        if (uri==null || !"co.mirrow.app".equals(uri.getScheme()) || !"cuenta".equals(uri.getAuthority())
-                || !"/volver".equals(uri.getPath())) return;
-        String code=uri.getQueryParameter("code"), verifier=prefs.getString("verifier",null);
-        if (code==null || !code.matches("[A-Za-z0-9_-]{43}") || verifier==null ||
-            prefs.getLong("deadline",0)<=System.currentTimeMillis() ||
+        if (uri==null || !uri.isHierarchical() || !"co.mirrow.app".equals(uri.getScheme())
+                || !"cuenta".equals(uri.getEncodedAuthority()) || !"/volver".equals(uri.getEncodedPath())) return;
+        String query=uri.getEncodedQuery(), verifier=prefs.getString("verifier",null);
+        // El navegador envía exactamente un código y el estado de esta solicitud.
+        if (uri.getEncodedFragment()!=null || query==null ||
+            !query.matches("code=[A-Za-z0-9_-]{43}&state=[A-Za-z0-9_-]{43}") ||
+            verifier==null || prefs.getLong("deadline",0)<=System.currentTimeMillis() ||
             !prefs.getString("state","").equals(uri.getQueryParameter("state"))) {
             notify.accept("Por seguridad, inicia sesión otra vez desde esta app.");
             return;
         }
         prefs.edit().remove("verifier").remove("state").remove("deadline").apply();
-        load("exchange",code,verifier);
+        load("exchange",uri.getQueryParameter("code"),verifier);
     }
 
     private static final class SignedOut extends Exception {}
@@ -176,14 +178,15 @@ final class DeviceAccount {
                     .putString("email",response.getString("email"))
                     .putString("plan",response.optString("plan","")).putLong("until",response.getLong("until"));
                 if (plus) changes.putString("license",ticket);
-                else changes.remove("license").remove(Activation.PENDING).putBoolean("enabled",false);
+                else changes.remove("license");
                 main.post(()->{
                     if (check!=generation) return;
                     busy=false;
                     if (!java.util.Objects.equals(stored,prefs.getString("session",null))) return;
                     if (!sync && !device.equals(prefs.getString("device",null))) {
-                        changes.remove(Activation.PENDING).remove(Activation.EXPLAINED).remove(MediaVolume.OPT_IN)
-                            .putBoolean("enabled",false).putBoolean("visual",false).putInt("count",0);
+                        // clear() se ejecuta antes de los put del mismo editor. Ningún
+                        // dato de la cuenta previa se transfiere a la siguiente.
+                        changes.clear();
                     }
                     changes.apply();
                     notify.accept(null);
@@ -207,10 +210,7 @@ final class DeviceAccount {
     private void clear() {
         generation++;
         busy=false;
-        prefs.edit().remove("session").remove("device").remove("email").remove("plan").remove("until")
-            .remove("state").remove("deadline").remove("verifier").remove("license")
-            .remove(Activation.PENDING).remove(Activation.EXPLAINED).remove("auto_after_login").remove(MediaVolume.OPT_IN)
-            .putBoolean("enabled",false).putBoolean("visual",false).putInt("count",0).apply();
+        prefs.edit().clear().apply();
     }
 
     void logout() {

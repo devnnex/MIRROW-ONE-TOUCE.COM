@@ -13,6 +13,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
@@ -52,6 +53,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         prefs=License.state(this);
         prefs.edit().remove("auto_after_login").apply();
         account=new DeviceAccount(this,error->{
@@ -67,7 +69,7 @@ public final class MainActivity extends Activity {
         column.setPadding(dp(24),dp(24),dp(24),dp(24));
         scroll.addView(column);
         setContentView(scroll);
-        if (saved==null) account.handle(getIntent().getData());
+        if (saved==null) handleReturn(getIntent());
         refresh();
     }
 
@@ -107,17 +109,16 @@ public final class MainActivity extends Activity {
                 stale ? "Conéctate para validar tu plan." : until>0 ? "Tu plan venció el "+date : "Tu cuenta aún no tiene un plan activo.";
             membership.setText(prefs.getString("email","")+"\n"+line);
             if (plus) {
-                ((TextView)findViewById(R.id.external)).setText(prefs.getBoolean("enabled",false)
-                    ? "Administrar el control externo" : "Usar la app externa de YouTube");
+                action.setEnabled(true);
             } else {
                 detail.setText(stale ? "Tu plan necesita una verificación. Revisa tu conexión a Internet." :
                     "Si acabas de pagar, actualiza tu plan para comprobar la aprobación de Wompi.");
                 action.setText(account.busy() ? "Verificando…" : "Actualizar mi plan");
                 action.setEnabled(!account.busy());
                 findViewById(R.id.plans).setVisibility(stale ? View.GONE : View.VISIBLE);
-                if (prefs.getBoolean("enabled",false)) Activation.pause(this);
             }
         }
+        PlaybackMode.refresh(this,prefs,plus);
         scroll.removeCallbacks(check);
         if (plus && visible) scroll.postDelayed(check,Math.min(remaining,900000L));
     }
@@ -129,14 +130,13 @@ public final class MainActivity extends Activity {
         email.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         password=field("Contraseña",R.id.password,InputType.TYPE_TEXT_VARIATION_PASSWORD,View.AUTOFILL_HINT_PASSWORD);
         password.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        password.setSaveEnabled(false);
         password.setOnEditorActionListener((v,id,event)->{
             if (id!=EditorInfo.IME_ACTION_DONE) return false;
             submit(); return true;
         });
         action=primary("Iniciar sesión",R.id.sign_in,v->submit());
         link("Crear cuenta o elegir un plan",R.id.plans,v->purchase());
-        text("El registro y el pago se abren en el navegador. Puedes ver videos en Mirrow sin permisos de pantalla.",14,GRAY,false,12);
+        text("El registro y el pago se abren en el navegador. Mirrow nunca te pedirá datos de tu tarjeta en la app.",14,GRAY,false,12);
     }
 
     private void submit() {
@@ -159,13 +159,17 @@ public final class MainActivity extends Activity {
         badge.setPadding(dp(15),dp(7),dp(15),dp(7));
         badge.getLayoutParams().width=LinearLayout.LayoutParams.WRAP_CONTENT;
         text(plus ? "Todo listo" : "Tu plan",34,INK,true,18);
-        detail=text(plus ? "Elige un video. Mirrow baja el volumen del anuncio, pulsa «Saltar» o «Skip» y recupera el volumen al terminar." : "",17,GRAY,false,8);
+        detail=text(plus ? "Abre YouTube aquí y elige un video. Mirrow baja el volumen del anuncio, pulsa «Saltar» o «Skip» cuando aparece y restaura el volumen al terminar." : "",17,GRAY,false,8);
         if (plus) {
             action=primary("Activar Mirrow",R.id.activate,v->{
-                if (License.until(this)>System.currentTimeMillis()) startActivity(new Intent(this,PlayerActivity.class));
+                if (!v.isEnabled()) return;
+                if (License.until(this)>System.currentTimeMillis()) {
+                    v.setEnabled(false);
+                    startActivity(new Intent(this,PlayerActivity.class));
+                }
                 else { refresh(); account.sync(); }
             });
-            text("Sin compartir pantalla ni cambiar ajustes",14,GREEN,false,10).setGravity(Gravity.CENTER);
+            text("Solo en Mirrow · Sin permisos adicionales",14,GREEN,false,10).setGravity(Gravity.CENTER);
         } else {
             action=primary("Actualizar mi plan",R.id.activate,v->{
                 message.setVisibility(View.GONE);
@@ -177,8 +181,6 @@ public final class MainActivity extends Activity {
         membership.setBackground(shape(0xfff2efea,18));
         membership.setPadding(dp(16),dp(14),dp(16),dp(14));
         link("Mi cuenta",View.NO_ID,v->options());
-        if (plus) link("Usar la app externa de YouTube",R.id.external,
-            v->startActivity(new Intent(this,ExternalActivity.class)));
         if ("test".equals(BuildConfig.ENVIRONMENT)) text("Prueba de Wompi · Sin cobros reales",13,GRAY,false,10);
     }
 
@@ -204,8 +206,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        account.handle(intent.getData());
+        handleReturn(intent);
         refresh();
+    }
+    private void handleReturn(Intent intent) {
+        if (!Intent.ACTION_VIEW.equals(intent.getAction())) return;
+        account.handle(intent.getData());
+        // No conservar el código de intercambio en el intent de la pantalla.
+        setIntent(new Intent(this,MainActivity.class));
     }
     @Override protected void onResume() {
         super.onResume();
@@ -245,6 +253,8 @@ public final class MainActivity extends Activity {
         label.setLabelFor(id);
         EditText input=new EditText(this);
         input.setId(id); input.setSingleLine(true);
+        input.setSaveEnabled(false);
+        input.setFilterTouchesWhenObscured(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | variation);
         input.setAutofillHints(hint);
         input.setTextColor(INK); input.setTextSize(17);
@@ -258,14 +268,16 @@ public final class MainActivity extends Activity {
     }
     private Button primary(String title,int id,View.OnClickListener tap) {
         Button button=new Button(this);
+        button.setFilterTouchesWhenObscured(true);
         button.setId(id); button.setText(title); button.setTextSize(18);
         button.setAllCaps(false); button.setTextColor(Color.WHITE);
         button.setTypeface(Typeface.DEFAULT_BOLD); button.setBackground(shape(ACCENT,30));
         button.setPadding(dp(12),dp(12),dp(12),dp(12)); button.setMinHeight(dp(58));
         button.setOnClickListener(tap); add(button,26); return button;
     }
-    private void link(String title,int id,View.OnClickListener tap) {
+    void link(String title,int id,View.OnClickListener tap) {
         TextView button=text(title,16,ACCENT,true,6);
+        button.setFilterTouchesWhenObscured(true);
         button.setId(id); button.setGravity(Gravity.CENTER);
         button.setMinHeight(dp(48)); button.setOnClickListener(tap);
     }

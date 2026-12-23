@@ -318,21 +318,50 @@ async function androidPlayer() {
       skip.textContent="Omitir anuncio";skip.hidden=false;
       document.querySelector("#movie_player").className="ad-showing";
     });
-    assert.equal(await page.evaluate(script),false);
-    assert.equal(await page.evaluate(script),false);
+    const idle={skipped:false,reduced:false};
+    assert.deepEqual(await page.evaluate(script),idle);
+    assert.deepEqual(await page.evaluate(script),idle);
     assert.equal(await page.evaluate(()=>hits),3);
     await page.evaluate(()=>{skip.hidden=true;document.querySelector("#movie_player").className=""});
-    assert.equal(await page.evaluate(script),true);
-    assert.equal(await page.evaluate(script),false);
+    assert.deepEqual(await page.evaluate(script),{skipped:true,reduced:false});
+    assert.deepEqual(await page.evaluate(script),idle);
     await page.route("https://example.org/**",route=>route.fulfill({contentType:"text/html",body:fixture}));
     await page.goto("https://example.org/");
     await page.evaluate(()=>{playing=true;skip.disabled=false;});
-    assert.equal(await page.evaluate(script),false);
+    assert.deepEqual(await page.evaluate(script),idle);
     assert.equal(await page.evaluate(()=>hits),0);
     assert.deepEqual(errors,[]);
     const audio=await player(ctx,"m");
     await audioExercise(audio,script);
     await audio.close();
+    // El mismo detector reduce el volumen, espera al botón habilitado,
+    // confirma el salto y restaura el nivel sin otro toque de la persona.
+    const auto=await player(ctx,"m");
+    await auto.evaluate(()=>{
+      video.muted=false; video.volume=0.65; playing=true;
+      movie_player.className="ad-showing";
+      skip.textContent="Saltar";
+      skip.onclick=()=>{
+        hits++;
+        skip.hidden=true;
+        movie_player.className="";
+      };
+    });
+    const reduced={skipped:false,reduced:true};
+    assert.deepEqual(await auto.evaluate(script),reduced);
+    assert.equal(await auto.evaluate(()=>video.volume),0.13);
+    assert.equal(await auto.evaluate(()=>hits),0);
+    await auto.evaluate(()=>skip.disabled=false);
+    assert.deepEqual(await auto.evaluate(script),reduced);
+    assert.deepEqual(await auto.evaluate(script),{skipped:true,reduced:false});
+    assert.deepEqual(await auto.evaluate(script),idle);
+    assert.equal(await auto.evaluate(()=>hits),1);
+    assert.equal(await auto.evaluate(()=>video.volume),0.65);
+    await auto.evaluate(()=>movie_player.className="ad-showing");
+    assert.deepEqual(await auto.evaluate(script),reduced);
+    await auto.evaluate(()=>window[Symbol.for("co.mirrow.skip")].release());
+    assert.equal(await auto.evaluate(()=>video.volume),0.65);
+    await auto.close();
     console.log("OK · Reproductor Android, botón visible, toque único, pausa, reaparición y origen externo");
   } finally {await browser.close()}
 }

@@ -1,0 +1,6 @@
+<resources>
+    <item type="id" name="external"/>
+    <item type="id" name="external_volume"/>
+    <bool name="allow_screen_session">false</bool>
+    <string name="service_description">Mirrow usa Accesibilidad para leer los controles de YouTube y YouTube Music y pulsar «Saltar» o «Skip». Si lo eliges, baja el volumen multimedia durante los anuncios. La lectura visual opcional se realiza en el teléfono. Las imágenes no se guardan ni se envían.</string>
+</resources>
