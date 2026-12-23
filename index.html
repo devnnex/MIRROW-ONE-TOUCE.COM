@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fcfbf8">
+  <meta name="description" content="Mirrow detecta el botón Saltar en YouTube y hace clic por ti. Prueba la demo y revisa la compatibilidad con tu dispositivo.">
+  <title>Mirrow · Saltos automáticos para YouTube</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-180.png">
+  <!-- app -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <!-- end -->
+  <link rel="preload" href="./dm.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./main.css">
+  <script defer src="./main.js"></script>
+</head>
+<body>
+<header class="container">
+  <a href="./" class="brand" aria-label="Mirrow, inicio"><img src="./mark.svg" alt="" width="39" height="30">Mirrow</a>
+  <nav id="nav" aria-label="Navegación">
+    <a href="./#como">Cómo funciona</a>
+    <a href="./#compatibilidad">Compatibilidad</a>
+    <a href="./#planes">Planes</a>
+  </nav>
+  <div class="tools">
+    <!-- app -->
+    <a class="btn dark small" href="/app" id="open-app">Abrir app <i data-lucide="arrow-up-right"></i></a>
+    <button id="install" class="btn small light" hidden><i data-lucide="download"></i> Instalar app</button>
+    <!-- end -->
+    <!-- pages -->
+    <a class="btn dark small" href="https://github.com/devnnex/MIRROW-ONE-TOUCE.COM#readme" id="project">Ver proyecto <i data-lucide="arrow-up-right"></i></a>
+    <!-- end -->
+    <button class="icon-btn" id="menu" aria-label="Menú" aria-expanded="false" aria-controls="nav"><i data-lucide="menu"></i></button>
+  </div>
+</header>
+<main id="home" hidden>
+  <section class="hero container">
+    <h1>Tú dale play. <span>Mirrow salta.</span></h1>
+    <p>Detecta el botón «Saltar» en YouTube y hace clic por ti, en tiempo real.</p>
+    <div class="actions">
+      <!-- app -->
+      <a id="android-download" class="btn dark" href="/mirrow-android.apk" download="Mirrow-Android.apk" aria-label="Instalar para Android" title="Descargar APK beta de Mirrow para Android 10 o posterior" hidden>
+        <img src="./android.svg" alt="" width="27" height="16">
+        <span>Instalar para Android<sup aria-hidden="true">™</sup></span>
+      </a>
+      <!-- end -->
+      <a class="btn primary" href="#planes">Ver planes <i data-lucide="arrow-right"></i></a>
+      <button class="btn light" id="try"><i class="filled" data-lucide="play"></i> Probar demo</button>
+    </div>
+    <div class="player" id="demo" role="group" aria-label="Reproductor de demostración">
+      <img class="still" src="./escucha.webp" srcset="./escucha-sm.webp 840w, ./escucha.webp 1942w" sizes="(max-width: 1120px) 94vw, 1060px" alt="Mujer con audífonos naranjas escuchando música frente a las montañas" fetchpriority="high">
+      <div class="live" role="status"><span class="dot"></span><span id="demo-status">Mirrow activo</span></div>
+      <div class="target" id="target">
+        <div class="brackets" aria-hidden="true"><b></b><b></b><b></b><b></b></div>
+        <button id="skip">Saltar <svg width="20" height="20" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M4 4.3a1 1 0 0 1 1.54-.84l10.27 6.7a1 1 0 0 1 0 1.68l-10.27 6.7A1 1 0 0 1 4 17.7zM17 4.5a1.25 1.25 0 0 1 2.5 0v13a1.25 1.25 0 0 1-2.5 0z"/></svg></button>
+        <svg class="cursor" aria-hidden="true" width="40" height="43" viewBox="0 0 40 43" fill="#171818"><path d="M5 3.6Q4 1 7 2.4L35 22q2.3 2-1 2.5l-11 1.4 6.4 10.6q.7 1.2-.6 2l-4.7 2.3q-1.3.6-2-1L16.5 29l-7 8.2q-2 2-2-1z" stroke="white" stroke-width="2.4" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="demo-result" hidden id="demo-result"><i data-lucide="check"></i><span>1 salto realizado</span></div>
+      <div class="controls">
+        <div class="track"><div id="progress"></div></div>
+        <div class="control-bar">
+          <button id="play" aria-label="Reproducir demo"><i class="filled" data-lucide="play"></i></button>
+          <button id="sound" aria-label="Activar sonido"><i data-lucide="volume-x"></i></button>
+          <span id="time">0:05 / 0:30</span>
+          <button id="expand" aria-label="Pantalla completa"><i data-lucide="maximize"></i></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="como" class="section container">
+    <h2>Cómo funciona</h2>
+    <div class="steps">
+      <article><i data-lucide="puzzle"></i><h3>Conecta el navegador</h3><p>Instala el complemento de Mirrow y activa el detector desde el panel.</p></article>
+      <article><i data-lucide="scan-text"></i><h3>Reproduce en YouTube</h3><p>Mirrow busca «Saltar» en los controles del reproductor mientras ves videos o escuchas música.</p></article>
+      <article><i data-lucide="mouse-pointer-click"></i><h3>Deja que haga clic</h3><p>Cuando el botón se habilita, Mirrow lo pulsa una sola vez y espera a que vuelva a aparecer.</p></article>
+    </div>
+  </section>
+  <section id="compatibilidad" class="section container">
+    <div class="split">
+      <div>
+        <h2>En tus dispositivos</h2>
+        <p>Usa YouTube en tu navegador o en su app para Android con el complemento nativo. En iPhone, funciona solo en Safari. Necesitas un botón «Saltar» disponible.</p>
+      </div>
+      <div class="devices">
+        <button data-device="pc"><i data-lucide="monitor"></i><span>Computador <small>Chrome o Edge</small></span><i data-lucide="arrow-up-right"></i></button>
+        <button data-device="android"><img src="./android.svg" alt="" width="25" height="15"><span>Android <small>App de YouTube con Mirrow Beta o Firefox</small></span><i data-lucide="arrow-up-right"></i></button>
+        <button data-device="iphone"><i data-lucide="smartphone"></i><span>iPhone <small>Safari con Userscripts</small></span><i data-lucide="arrow-up-right"></i></button>
+      </div>
+    </div>
+  </section>
+  <section id="planes" class="section container">
+    <!-- app -->
+    <h2>Elige tu plan</h2>
+    <p>Un solo pago por período. Sin renovación automática.</p>
+    <!-- end -->
+    <!-- pages -->
+    <h2>Planes de Mirrow</h2>
+    <p>Esta demo muestra los precios de la aplicación. Las compras están desactivadas.</p>
+    <!-- end -->
+    <div id="plan-list"></div>
+    <!-- app -->
+    <p class="pay-note"><i data-lucide="lock-keyhole"></i> Pago con Wompi en pesos colombianos</p>
+    <p id="environment" hidden></p>
+    <!-- end -->
+  </section>
+</main>
+<!-- app -->
+<main id="dashboard" class="container" hidden>
+  <div class="app-title"><h1>Detector de saltos</h1><a href="https://www.youtube.com/" target="_blank" rel="noopener">YouTube <i data-lucide="arrow-up-right"></i></a></div>
+  <div class="console">
+    <div class="toolbar">
+      <span class="pill" id="state"><span class="dot"></span><span>En pausa</span></span>
+      <a href="/?demo=1"><i data-lucide="play"></i> Probar demo</a>
+    </div>
+    <div class="power-area">
+      <div class="wave" aria-hidden="true"></div>
+      <button id="power" aria-label="Activar detector" aria-pressed="false"><i data-lucide="power"></i></button>
+      <div class="wave" aria-hidden="true"></div>
+    </div>
+    <div class="power-copy" aria-live="polite"><h2 id="power-title">Activar detector</h2><p id="power-info">Buscando el complemento…</p></div>
+    <div class="stats">
+      <div><i data-lucide="skip-forward"></i>Saltos <strong id="count">0</strong></div>
+      <div><i data-lucide="clock-3"></i>Último salto <strong id="last">—</strong></div>
+    </div>
+  </div>
+  <div class="settings">
+    <div class="setting"><i data-lucide="puzzle"></i><div><h3>Complemento</h3><p id="connect-info">Para YouTube web</p></div><button class="btn small dark" id="setup">Conectar</button></div>
+    <div class="setting" id="scan-row"><i data-lucide="scan-text"></i><div><h3>Lectura de pantalla</h3><p>Opcional · Solo la pestaña que compartas.</p></div><button class="btn small light" id="share">Compartir</button></div>
+    <div id="scanner" hidden><video id="capture" muted autoplay playsinline></video><p id="scan-status" role="status"></p></div>
+    <div class="setting" id="apk-row"><i data-lucide="smartphone"></i><div><h3>YouTube en Android</h3><p>Complemento nativo · Beta</p></div><button class="btn small light" data-device="android">Configurar</button></div>
+    <div class="setting"><i data-lucide="user-round"></i><div><span class="plus" id="plus-badge" hidden>Miembro Plus</span><h3 id="user">Mi cuenta</h3><p id="plan-state">Sin plan activo</p></div><button class="btn small light" id="account">Ingresar</button></div>
+  </div>
+  <p class="privacy"><i data-lucide="shield-check"></i> La detección ocurre en tu dispositivo. Las imágenes no se guardan ni se envían.</p>
+</main>
+<main class="payment" id="payment" hidden>
+  <div class="bubble"><i data-lucide="credit-card"></i></div>
+  <h1 id="payment-title">Verificando el pago</h1>
+  <p id="payment-status" role="status">Esperando la confirmación de Wompi…</p>
+  <div class="actions"><button id="retry" class="btn primary" hidden>Volver a consultar</button><a href="/app" class="btn dark">Abrir app <i data-lucide="arrow-right"></i></a></div>
+</main>
+<!-- end -->
+<footer class="container">
+  <span>© 2026 Mirrow</span>
+  <div><button id="privacy-btn">Privacidad</button><button id="faq-btn">Preguntas frecuentes</button></div>
+</footer>
+<dialog id="dialog" aria-labelledby="modal-title">
+  <button class="icon-btn close" aria-label="Cerrar"><i data-lucide="x"></i></button>
+  <div id="modal-content"></div>
+</dialog>
+<div class="toast" role="status" hidden></div>
+<noscript>Activa JavaScript para usar Mirrow.</noscript>
+</body>
+</html>

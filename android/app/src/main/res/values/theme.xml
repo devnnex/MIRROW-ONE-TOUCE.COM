@@ -1,0 +1,12 @@
+<resources>
+    <string name="service_description">Con tu permiso, Mirrow lee los controles visibles de YouTube y YouTube Music y pulsa Saltar una vez por aparición. En Android 14 o superior, si activas la lectura visual, analiza imágenes de la ventana de YouTube en memoria. No graba, guarda ni envía las imágenes. Puedes detenerlo desde Mirrow.</string>
+    <style name="MirrowTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#DD400E</item>
+        <item name="android:windowBackground">#FCFBF8</item>
+        <item name="android:navigationBarColor">#FCFBF8</item>
+        <item name="android:statusBarColor">#FCFBF8</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
